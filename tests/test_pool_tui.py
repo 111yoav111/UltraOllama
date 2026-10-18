@@ -136,3 +136,31 @@ async def test_add_and_revoke_a_helper_from_the_helpers_tab(tmp_path, hub_key): 
             assert await until(pilot, lambda: s.hub.control.pairing.revoked(s.node("gamer-pc").node_id))
     finally:
         await s.close()
+
+
+async def test_revoking_a_linked_device_ends_both_roles(tmp_path, hub_key):  # noqa: F811
+    from ultraollama.identities import Identities
+
+    s, state, app = await make_app(tmp_path, hub_key)
+    try:
+        app.gate_admin.identities = Identities(app.gate_admin, s.hub)
+        app.gate_admin.identities_link("phone", "gamer-pc")
+        node_id = s.node("gamer-pc").node_id
+        async with app.run_test(size=(180, 60)) as pilot:
+            await pilot.press("6")
+            devices = app.query_one("#device-table", DataTable)
+            assert await until(pilot, lambda: devices.row_count == 1)
+            assert "(+ helper)" in str(devices.get_row_at(0)[1])
+            await pilot.press("r")
+            assert await until(pilot, lambda: isinstance(app.screen, ConfirmScreen))
+            assert "as a client and as a helper" in app.screen.question
+            await pilot.press("y")
+            assert await until(pilot, lambda: s.hub.control.pairing.revoked(node_id))
+            assert state.list_devices()[0].status.value == "revoked"
+            await pilot.press("8")
+            audit = app.query_one("#audit-table", DataTable)
+            assert await until(
+                pilot, lambda: any("helper_revoked" in str(r[1]) for r in map(audit.get_row_at, range(audit.row_count)))
+            )
+    finally:
+        await s.close()

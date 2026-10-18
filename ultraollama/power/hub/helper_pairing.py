@@ -179,6 +179,14 @@ class HelperPairing:
             return False
         return hmac.compare_digest(entry["hash"], hash_token(token))
 
+    def credentials(self) -> dict[str, dict[str, Any]]:
+        """node id -> {"name", "paired_at"} of every helper with its own token (never the hash)."""
+        return {
+            node_id: {"name": e.get("name", ""), "paired_at": e.get("paired_at")}
+            for node_id, e in self._store()["tokens"].items()
+            if isinstance(e, dict)
+        }
+
     def paired(self, node_id: str) -> bool:
         return node_id in self._store()["tokens"]
 

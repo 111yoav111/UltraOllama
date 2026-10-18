@@ -115,6 +115,8 @@ class Admin:
         self.state = state
         self.config = config
         self.fingerprint = fingerprint
+        # identities.Identities: `ultraollama serve` sets one that also sees the hub's helpers.
+        self.identities: Any = None
 
     # ----- helpers -------------------------------------------------------------
 
@@ -466,6 +468,40 @@ class Admin:
             for e in entries[-limit:]
         ]
 
+    # ----- every paired thing, clients and helpers (identities.py) --------------------------
+
+    def _identities(self) -> Any:
+        from ...identities import Identities
+
+        if self.identities is None:
+            self.identities = Identities(self)  # the gate alone: clients only
+        return self.identities
+
+    def _identity_call(self, name: str, *args: Any) -> Any:
+        from ...identities import IdentityError
+
+        try:
+            return getattr(self._identities(), name)(*args)
+        except IdentityError as exc:
+            raise AdminError(str(exc)) from None
+
+    def identities_list(self, role: str | None = None) -> list[dict[str, Any]]:
+        return self._identity_call("list", role)
+
+    def identities_revoke(self, ref: str) -> dict[str, Any]:
+        return self._identity_call("revoke", ref)
+
+    def identities_link(self, client: str, helper: str) -> dict[str, Any]:
+        return self._identity_call("link", client, helper)
+
+    def identities_unlink(self, ref: str) -> dict[str, Any]:
+        return self._identity_call("unlink", ref)
+
+    def identities_audit(self, role: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        if not _is_int(limit) or not 1 <= limit <= 5000:
+            raise AdminError("limit must be 1..5000")
+        return self._identity_call("audit", role, limit)
+
     # ----- dispatch for the control channel ------------------------------------------
 
     COMMANDS = {
@@ -492,6 +528,11 @@ class Admin:
         "pairing.cancel": "cancel_pairing",
         "pairing.status": "pairing_status",
         "audit.list": "audit_log",
+        "identities.list": "identities_list",
+        "identities.revoke": "identities_revoke",
+        "identities.link": "identities_link",
+        "identities.unlink": "identities_unlink",
+        "identities.audit": "identities_audit",
     }
 
     async def dispatch(self, cmd: str, args: dict[str, Any]) -> Any:

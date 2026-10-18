@@ -169,6 +169,25 @@ cluster token, until it is paired again. Once every helper is paired, set
 `control.allow_cluster_token = false` to stop accepting the shared token at
 all. Helpers that already use the cluster token keep working unchanged.
 
+## Everything paired, in one list
+
+Under `ultraollama serve`, every paired thing is a device with roles: a
+**client** uses models through the gate, a **helper** lends its GPU or CPU.
+
+```bash
+ultraollama devices list [--role client|helper]   # one list: roles, status, last address
+ultraollama devices link laptop laptop-gpu        # the same PC as client and helper: one device
+ultraollama devices revoke laptop                 # every role: streams cut, helper dropped
+ultraollama devices audit [--role helper]         # one audit log, metadata only
+```
+
+Helpers' joins, leaves, pairing, revokes and failed logins land in the gate's
+audit log (and the TUI's Audit tab) next to the devices' events. A linked device
+shows as "(+ helper)" on the Devices tab, where `r` revokes both roles.
+Each credential stays where it was: a client's token only in the gate's
+memory (a restart unpairs every device), a helper's as a hash in the hub's
+`state.json`. Links are kept in memory, like the clients they point at.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

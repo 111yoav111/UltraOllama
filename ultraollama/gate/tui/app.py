@@ -348,6 +348,7 @@ class GateTUI(App[None]):
         table = self._q("#device-table", DataTable)
         needle = self._search.lower()
         rows: list[tuple[str, list[Text]]] = []
+        linked = self._linked_devices()
         for d in sorted(self.gate_admin.list_devices(), key=lambda v: v["paired_at"]):
             haystack = " ".join(str(d[k] or "") for k in ("name", "id", "last_ip", "client", "user_agent")).lower()
             if needle and needle not in haystack:
@@ -357,7 +358,7 @@ class GateTUI(App[None]):
                 now += f" · {d['tokens_per_second']} tok/s"
             cells = [
                 ACTIVITY_DOT.get(d["activity"], Text("?")),
-                t(d["name"]),
+                t(d["name"] + (" (+ helper)" if d["id"] in linked else "")),
                 t(d["id"][:8]),
                 t(f"{d['last_ip']} ({d['last_country']})" if d.get("last_country") else d["last_ip"]),
                 t(d["client"]),
@@ -402,7 +403,8 @@ class GateTUI(App[None]):
                 continue
             style = (
                 "red"
-                if e.event in ("auth_failed", "pairing_failed", "pairing_destroyed") or "lockdown" in e.event
+                if e.event in ("auth_failed", "helper_auth_failed", "pairing_failed", "pairing_destroyed")
+                or "lockdown" in e.event
                 else ""
             )
             table.add_row(
@@ -652,11 +654,20 @@ class GateTUI(App[None]):
 
         self._with_device(lambda d: self.push_screen(DeviceDetailScreen(d["id"])))
 
+    def _linked_devices(self) -> set[str]:
+        """Client devices linked to a helper on the same PC (`ultraollama devices link`)."""
+        identities = getattr(self.gate_admin, "identities", None)
+        return set(identities.links) if identities is not None else set()
+
     def action_device_revoke(self) -> None:
         def ask(d: dict[str, Any]) -> None:
+            if d["id"] in self._linked_devices():  # one device, both roles: one revoke ends both
+                roles, revoke = " as a client and as a helper", self.gate_admin.identities_revoke
+            else:
+                roles, revoke = "", self.gate_admin.revoke
             self.push_screen(
-                ConfirmScreen(f"Revoke {t(d['name']).plain}? It must pair again."),
-                lambda ok: ok and self._run_admin(self.gate_admin.revoke, d["id"]),
+                ConfirmScreen(f"Revoke {t(d['name']).plain}{roles}? It must pair again."),
+                lambda ok: ok and self._run_admin(revoke, d["id"]),
             )
 
         self._with_device(ask)

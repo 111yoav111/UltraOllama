@@ -93,6 +93,8 @@ class Hub:
         # The recent event feed (also written to events.jsonl) for the TUI's log screen.
         self.recent_events: deque[dict[str, Any]] = deque(maxlen=MAX_EVENTS)
         self.event_seq = 0
+        # Called with (kind, fields) for every event, e.g. the gate's audit log under `ultraollama serve`.
+        self.event_listeners: list[Any] = []
         self.registry = NodeRegistry(state, self.event, config.control.heartbeat_timeout)
         self.control: ControlServer | None = None
         # One ban list for the control plane and, in one process with the hub, the gate.
@@ -113,6 +115,11 @@ class Hub:
         self.events.event(kind, **fields)
         self.event_seq += 1
         self.recent_events.append({"seq": self.event_seq, "ts": time.time(), "kind": kind, **fields})
+        for listener in list(self.event_listeners):
+            try:
+                listener(kind, fields)
+            except Exception:  # noqa: BLE001 - a listener must never break the hub
+                log.exception("event listener failed")
 
     # ----- control plane -----------------------------------------------------------------
 

@@ -85,7 +85,10 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
         bans = the_hub.hub.bans if the_hub is not None else None
         the_gate = prepare_gate(config, no_tui, log_lines, upstream_transport=transport, ban_list=bans)
         if the_hub is not None:
+            from .identities import Identities
+
             link_lockdown(the_gate.state, the_hub.hub)
+            the_gate.admin.identities = Identities(the_gate.admin, the_hub.hub)
     if no_tui:
         if the_hub is not None:
             the_hub.print_banner()

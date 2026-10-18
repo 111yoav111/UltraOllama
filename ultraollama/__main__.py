@@ -76,6 +76,100 @@ def config_migrate(
     typer.echo("The old dirs were left as they were; delete them once everything works.")
 
 
+devices_cli = typer.Typer(
+    no_args_is_help=True,
+    help="Everything paired, in one list: clients (use models) and helpers (lend compute)",
+)
+cli.add_typer(devices_cli, name="devices")
+RoleOption = typer.Option(None, "--role", help="Only clients or only helpers", case_sensitive=False)
+
+
+def _print_identity(d: dict) -> None:
+    from .common.textsafe import safe
+    from .gate.__main__ import _ts
+
+    roles = "+".join(d["roles"])
+    typer.echo(
+        f"{d['id'][:8]:10} {safe(d['name'])[:24]:24} {roles:14} {d['status']:12} "
+        f"{safe(d['last_ip'] or '-'):40} {_ts(d['last_seen'])}"
+    )
+
+
+@devices_cli.command("list")
+def devices_list(
+    role: str | None = RoleOption,
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+) -> None:
+    """List every paired device with its roles: client, helper, or both."""
+    from .gate.__main__ import _call
+
+    rows = _call(config_path, "identities.list", role=role.lower() if role else None)
+    if not rows and role:
+        typer.echo(f"No {role.lower()}s paired.")
+        return
+    if not rows:
+        typer.echo("Nothing paired. Pair a device with `ultraollama gate pair`, a helper with `power nodes pair`.")
+        return
+    typer.echo(f"{'ID':10} {'NAME':24} {'ROLES':14} {'STATUS':12} {'LAST IP':40} LAST SEEN")
+    for d in rows:
+        _print_identity(d)
+
+
+@devices_cli.command("revoke")
+def devices_revoke(
+    ref: str = typer.Argument(..., help="Id, id prefix or name"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask for confirmation"),
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+) -> None:
+    """Revoke a device in every role: a client's streams are cut, a helper is dropped. Both must pair again."""
+    from .common.textsafe import safe
+    from .gate.__main__ import _call
+
+    if not yes:
+        typer.confirm(f"Revoke {ref} (every role)?", abort=True)
+    d = _call(config_path, "identities.revoke", ref=ref)
+    typer.echo(f"Revoked {safe(d['name'])!r} ({'+'.join(d['roles'])}).")
+
+
+@devices_cli.command("link")
+def devices_link(
+    client: str = typer.Argument(..., help="The paired client device (id, prefix or name)"),
+    helper: str = typer.Argument(..., help="The helper on the same PC (id, prefix or name)"),
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+) -> None:
+    """Show a client and a helper on the same PC as one device (one row, one revoke). Until restart."""
+    from .gate.__main__ import _call
+
+    _print_identity(_call(config_path, "identities.link", client=client, helper=helper))
+
+
+@devices_cli.command("unlink")
+def devices_unlink(
+    ref: str = typer.Argument(..., help="Id, id prefix or name"),
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+) -> None:
+    """Split a linked device back into its client and its helper."""
+    from .gate.__main__ import _call
+
+    _print_identity(_call(config_path, "identities.unlink", ref=ref))
+
+
+@devices_cli.command("audit")
+def devices_audit(
+    role: str | None = RoleOption,
+    limit: int = typer.Option(50, "--limit", "-n", min=1, max=5000),
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+) -> None:
+    """The one audit log (metadata only): pairing, revokes, helpers joining and leaving, failed logins."""
+    from .common.textsafe import safe
+    from .gate.__main__ import _call, _ts
+
+    for e in _call(config_path, "identities.audit", role=role.lower() if role else None, limit=limit):
+        who = (e["device_id"] or "")[:8]
+        extra = " ".join(f"{k}={safe(str(v))}" for k, v in e["detail"].items() if k != "role")
+        typer.echo(f"{_ts(e['ts'])}  {e['event']:22} {e['role'] or '-':7} {who:9} {safe(e['ip'] or '-'):18} {extra}")
+
+
 @cli.command()
 def serve(
     config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
