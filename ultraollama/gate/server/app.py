@@ -342,7 +342,8 @@ def create_app(
         left = []
         if limits.tokens_per_day:
             used = state.usage_today(device_id)
-            left.append(limits.tokens_per_day - used.prompt_tokens - used.completion_tokens)
+            daily = limits.tokens_per_day + state.quota_bonus(device_id)
+            left.append(daily - used.prompt_tokens - used.completion_tokens)
         if limits.tokens_per_month:
             used = state.usage_month(device_id)
             left.append(limits.tokens_per_month - used.prompt_tokens - used.completion_tokens)
@@ -408,7 +409,8 @@ def create_app(
                 state.device_rpm.retry_after(device.id, limit=limits.requests_per_minute),
             )
         today, month = state.usage_today(device.id), state.usage_month(device.id)
-        if limits.tokens_per_day and today.prompt_tokens + today.completion_tokens >= limits.tokens_per_day:
+        daily = limits.tokens_per_day + state.quota_bonus(device.id) if limits.tokens_per_day else 0
+        if daily and today.prompt_tokens + today.completion_tokens >= daily:
             return reject_limit(device.id, ip, "tokens_day", "daily token quota used up", seconds_until_midnight())
         if limits.tokens_per_month and month.prompt_tokens + month.completion_tokens >= limits.tokens_per_month:
             return reject_limit(

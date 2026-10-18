@@ -145,6 +145,24 @@ lifts it. `ultraollama gate lockdown on|off` does the same from a shell.
 `q` quits (after asking). If the TUI itself ever crashes, both parts keep
 serving headless and say so on stderr.
 
+## Lend and borrow
+
+A device whose own PC also lends compute can earn a bigger daily quota. Link
+the two (`ultraollama devices link laptop laptop-gpu`) and set:
+
+```toml
+[limits]
+lend_bonus = 0.5        # half of the tokens its helper generated for others today ...
+lend_bonus_max = 50000  # ... at most this many extra tokens a day (0 = no cap)
+```
+
+The bonus is added to the device's `tokens_per_day`, so it only matters for
+devices with a daily quota; lending to yourself doesn't count. It is counted
+from split-mode answers on the native API (prompt and answer tokens), kept in
+memory like every other usage counter, and starts from zero each day and after
+a restart. `ultraollama gate devices show <device>` shows today's bonus; the
+Devices tab's quota column includes it. Off by default (`lend_bonus = 0`).
+
 ## Adding helper PCs
 
 Instead of copying the cluster token to every helper, pair it like a device:

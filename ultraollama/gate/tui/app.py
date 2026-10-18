@@ -366,7 +366,12 @@ class GateTUI(App[None]):
                 t(ago(d["last_seen"])),
                 t(now),
                 t(d["requests_today"]),
-                t(_quota(d["tokens_today"], d["limits"]["tokens_per_day"])),
+                t(
+                    _quota(
+                        d["tokens_today"],
+                        d["limits"]["tokens_per_day"] and d["limits"]["tokens_per_day"] + d["lend_bonus_today"],
+                    )
+                ),
             ]
             rows.append((d["id"], cells))
         current = [row.key.value for row in table.ordered_rows]

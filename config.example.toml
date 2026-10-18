@@ -149,6 +149,11 @@ allowed_models = []          # empty = all models; names, or "@hub" (models the 
 allow_model_management = false
 priority = "normal"          # low | normal | high
 allow_split = false          # may use split mode (it occupies the helpers' GPUs): trusted devices only
+# Lend and borrow: a device whose PC also lends compute (`ultraollama devices link`) gets this
+# share of the tokens its helper generated for others today on top of tokens_per_day
+# (only devices with a daily quota). 0.5 = half of what it lent. 0 = off.
+lend_bonus = 0.0
+lend_bonus_max = 0           # most extra tokens a day (0 = no cap)
 
 [bans]
 # One policy for the gate (failed logins, pairing attempts) and the control plane

@@ -283,6 +283,11 @@ class LimitsConfig:
     priority: str = "normal"  # low | normal | high
     # Split mode occupies the helpers' GPUs: only devices the owner trusts with it may use it.
     allow_split: bool = False
+    # Lend and borrow: a device whose PC also lends compute (`ultraollama devices link`) gets this
+    # share of the tokens its helper generated for others today on top of its daily quota
+    # (tokens_per_day; nothing changes without one). 0 = off; lend_bonus_max caps it (0 = no cap).
+    lend_bonus: float = 0.0
+    lend_bonus_max: int = 0
 
 
 @dataclass
@@ -497,6 +502,10 @@ class Config:
                 raise ConfigError(f"limits.{name} must not be negative")
         if lim.max_concurrent < 1:
             raise ConfigError("limits.max_concurrent must be at least 1")
+        if not math.isfinite(lim.lend_bonus) or not 0 <= lim.lend_bonus <= 100:
+            raise ConfigError("limits.lend_bonus must be between 0 and 100 (a share of the tokens lent)")
+        if lim.lend_bonus_max < 0:
+            raise ConfigError("limits.lend_bonus_max must not be negative")
         if lim.priority not in ("low", "normal", "high"):
             raise ConfigError("limits.priority must be low, normal or high")
         bad = [m for m in lim.allowed_models if m.startswith("@") and m.lower() not in MODEL_CLASSES]

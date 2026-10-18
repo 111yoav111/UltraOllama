@@ -371,7 +371,7 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
             if tap is not None and status < 400:
                 stats = tap.close()
                 if stats is not None:
-                    hub.record_generation(stream.model, stats)
+                    hub.record_generation(stream.model, stats, stream)
             hub.finish_stream(stream, status, outcome)
 
         async def serve_split(body: bytes, spec: SplitSpec, strict: bool, origin: str | None) -> Response | None:
@@ -418,6 +418,7 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                 return unavailable(str(exc))
             load_ns = time.monotonic_ns() - began  # ~0 when the session was already running
             stream.engine = ENGINE_SPLIT
+            stream.helpers = tuple(x.node.node_id for x in session.leases)
             if translated is not None and session.files is not None:
                 # Ollama applies the Modelfile's SYSTEM/PARAMETER/MESSAGE; llama-server knows nothing of them.
                 apply_model_defaults(translated, parsed, path == "/api/chat", session.files.defaults)

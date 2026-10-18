@@ -411,6 +411,7 @@ def _print_device(d: dict[str, Any]) -> None:
         ("Client cert", f"required (SHA-256 {d['client_cert']}…)" if d.get("client_cert") else "none"),
         ("Model management", "allowed" if d["allow_model_management"] else "blocked"),
         ("Active streams", str(d["active_streams"])),
+        ("Lend bonus today", f"+{d.get('lend_bonus_today', 0)} tokens (its PC lends compute)"),
         ("Notes", safe(d["notes"] or "-")),
     ]
     for label, value in rows:

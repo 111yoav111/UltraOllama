@@ -77,6 +77,7 @@ def device_view(device: Device, state: State) -> dict[str, Any]:
             sum(s.usage.chunks / max(time.time() - s.started_at, 0.001) for s in streams if s.usage is not None), 1
         ),
         "limits": asdict(device.limits),
+        "lend_bonus_today": state.quota_bonus(device.id),
         "id": device.id,
         "name": device.name,
         "status": device.status.value,

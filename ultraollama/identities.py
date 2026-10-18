@@ -59,6 +59,7 @@ class Identities:
         self.links: dict[str, str] = {}  # client device id -> helper node id
         if hub is not None:
             hub.event_listeners.append(self.on_hub_event)
+            self.state.quota_bonus = self.quota_bonus
 
     # ----- the hub's events into the one audit log -----------------------------------------
 
@@ -91,6 +92,7 @@ class Identities:
                 "status": "revoked" if pairing and pairing.revoked(node.node_id) else node.status,
                 "credential": "own token" if pairing and pairing.paired(node.node_id) else "cluster token",
                 "remote": node.remote,
+                "lent_today": self.hub.ledger.lent(node.node_id),
                 "last_seen": node.last_seen,
                 "last_ip": node.ip or None,
             }
@@ -104,6 +106,7 @@ class Identities:
                         "status": "offline",
                         "credential": "own token",
                         "remote": False,
+                        "lent_today": self.hub.ledger.lent(node_id),
                         "last_seen": None,
                         "last_ip": None,
                     },
@@ -123,7 +126,11 @@ class Identities:
                 "status": device.status.value,
                 "last_seen": device.last_seen,
                 "last_ip": device.last_ip,
-                "client": {"status": device.status.value, "paired_via": device.paired_via},
+                "client": {
+                    "status": device.status.value,
+                    "paired_via": device.paired_via,
+                    "bonus_today": self.quota_bonus(device.id),
+                },
                 "helper": None,
             }
             helper = helpers.pop(self.links.get(device.id, ""), None)
@@ -207,6 +214,17 @@ class Identities:
         del self.links[row["id"]]
         self.state.audit("admin_unlink", device_id=row["id"], helper=row["helper"]["id"], role=CLIENT)
         return self.find(row["id"])
+
+    # ----- lend and borrow -------------------------------------------------------------------
+
+    def quota_bonus(self, device_id: str) -> int:
+        """Extra tokens today: ``limits.lend_bonus`` of what this device's own helper lent to others."""
+        limits = self.admin.config.limits
+        node_id = self.links.get(device_id)
+        if self.hub is None or node_id is None or limits.lend_bonus <= 0:
+            return 0
+        bonus = int(self.hub.ledger.lent(node_id, excluding=device_id) * limits.lend_bonus)
+        return min(bonus, limits.lend_bonus_max) if limits.lend_bonus_max else bonus
 
     # ----- the one audit log -----------------------------------------------------------------
 

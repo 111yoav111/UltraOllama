@@ -33,6 +33,7 @@ from ..scheduling.task_pool import TaskPriority
 from ..state import StateStore
 from .control_server import ControlServer
 from .engines.split import SplitEngine
+from .ledger import LendingLedger
 from .nodes import NodeRegistry
 from .plans import PlanBook
 
@@ -64,6 +65,7 @@ class ActiveStream:
     # The paired device it came through the gate for (its id), "" for a local client.
     device: str = ""
     engine: str = ENGINE_LOCAL
+    helpers: tuple[str, ...] = ()  # node ids of the helpers of a split-mode answer (lend and borrow)
     id: int = field(default_factory=lambda: next(_stream_ids))
     started: float = field(default_factory=time.monotonic)
     queued_ms: int | None = None  # None while still waiting for a slot
@@ -95,6 +97,7 @@ class Hub:
         self.event_seq = 0
         # Called with (kind, fields) for every event, e.g. the gate's audit log under `ultraollama serve`.
         self.event_listeners: list[Any] = []
+        self.ledger = LendingLedger()
         self.registry = NodeRegistry(state, self.event, config.control.heartbeat_timeout)
         self.control: ControlServer | None = None
         # One ban list for the control plane and, in one process with the hub, the gate.
@@ -194,9 +197,11 @@ class Hub:
             stream.kill(reason)
         return len(streams)
 
-    def record_generation(self, model: str, stats: GenerationStats) -> None:
+    def record_generation(self, model: str, stats: GenerationStats, stream: ActiveStream | None = None) -> None:
         if model:
             self.last_generation[model_key(model)] = stats
+        if stream is not None and stream.helpers:
+            self.ledger.credit(stream.helpers, stream.device, stats.prompt_tokens + stats.gen_tokens)
 
     # ----- Ollama ----------------------------------------------------------------------
 

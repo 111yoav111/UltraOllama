@@ -222,6 +222,8 @@ class State:
         self.bans = bans or BanList()
         # Offline GeoIP (geoip.GeoIP) or None; adds "country" to audit entries.
         self.geo: Any = None
+        # Lend and borrow: extra tokens today for a device whose PC lends compute (identities.py).
+        self.quota_bonus: Any = lambda device_id: 0
         # Per-device requests-per-minute accounting (limits vary per device).
         self.device_rpm = RateLimiter(60, 60.0)
         # (device_id, "YYYY-MM-DD") -> usage for that local day
