@@ -52,7 +52,8 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
     )
     try:
         hub, gate = f"http://127.0.0.1:{hub_port}", f"http://127.0.0.1:{gate_port}"
-        assert wait_for(lambda: _answers(hub + "/api/version") and _answers(gate + "/me"), 20), "doors not up"
+        up = wait_for(lambda: _answers(hub + "/api/version") and _answers(gate + "/me"), 45)  # cold runners are slow
+        assert up, "doors not up"
         assert httpx.get(hub + "/api/tags", timeout=5).status_code == 200  # this machine's clients
         assert httpx.get(gate + "/api/tags", timeout=5).status_code == 401  # devices need a token
         proc.send_signal(signal.SIGINT)

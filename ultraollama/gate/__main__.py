@@ -749,6 +749,9 @@ def doctor(config_path: Path | None = ConfigOption) -> None:
 
 
 def main() -> None:
+    from ..common.cli import tolerant_stdio
+
+    tolerant_stdio()
     cli()
 
 

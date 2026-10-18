@@ -38,8 +38,8 @@ async def shot(app: GateTUI, name: str) -> None:
         app.save_screenshot(filename=f"{name}.svg", path=SHOTS)
 
 
-async def until(pilot, condition, timeout: float = 5.0) -> bool:
-    """Wait for the TUI's (1 s) refresh to catch up instead of guessing a sleep."""
+async def until(pilot, condition, timeout: float = 15.0) -> bool:
+    """Wait for the TUI's (1 s) refresh to catch up instead of guessing a sleep (generous for slow CI runners)."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while loop.time() < deadline:

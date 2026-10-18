@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -59,7 +60,15 @@ def test_alias_scripts_point_at_the_old_command_trees():
 def test_python_dash_m_old_names_still_work(module, expect):
     # Services installed by OllamaGate run `python -m ollamagate serve --no-tui`.
     out = subprocess.run(
-        [sys.executable, "-m", module, "--help"], capture_output=True, text=True, timeout=60, cwd=ROOT, check=True
+        [sys.executable, "-m", module, "--help"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        cwd=ROOT,
+        check=True,
+        env={**os.environ, "PYTHONUTF8": "1"},  # Windows pipes default to the ANSI code page
     )
     assert expect in out.stdout
 

@@ -74,6 +74,7 @@ def test_setup_does_init_setup_remote_and_doctor_in_one_go(home, monkeypatch):
 
     monkeypatch.setattr(power, "setup", no_systemd)
     monkeypatch.setattr(easy, "run_doctor", lambda config_path: 0)
+    monkeypatch.setattr(easy.shutil, "which", lambda name: None)  # a runner with Tailscale would be asked
     result = run("setup", "--remote")
     assert result.exit_code == 0, result.output
     assert (home / "config.toml").exists() and (home / ".env").exists() and (home / "hub_key.pem").exists()

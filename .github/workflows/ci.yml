@@ -4,7 +4,8 @@ name: CI
 # - pull requests into main once they are ready for review (drafts don't run):
 #   lint and packaging, then Linux tests on the oldest and newest Python
 # - merges into main: Linux 3.11-3.13 plus one Windows job
-# - release tags (v*) and "Run workflow" with full_matrix: Linux, Windows and macOS
+# - "Run workflow": the same as a merge into main; with full_matrix, Linux, Windows and macOS
+# - release tags (v*): Linux, Windows and macOS
 # - once a month: the dependency audit only (new advisories for pinned packages)
 # Pushes to other branches never run it, and docs-only changes are skipped (the gate's
 # README and the example configs are tested, see tests/; later patterns override earlier
@@ -46,8 +47,9 @@ jobs:
       matrix:
         os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || inputs.full_matrix) && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
         python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11","3.13"]' || '["3.11","3.12","3.13"]') }}
-        # A merge into main also runs one Windows job, on the oldest supported Python.
-        include: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '[{"os":"windows-latest","python":"3.11"}]' || '[]') }}
+        # A merge into main, and a manual run, also run one Windows job on the oldest supported Python
+        # (so "Run workflow" checks exactly what a merge will).
+        include: ${{ fromJSON(((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && '[{"os":"windows-latest","python":"3.11"}]' || '[]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
