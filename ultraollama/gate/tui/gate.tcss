@@ -14,7 +14,7 @@ Screen {
     margin: 0 0 1 0;
 }
 
-#status, #ollama, #log {
+#status, #ollama, #gate-log {
     border: round $primary-darken-2;
     padding: 0 1;
     height: auto;

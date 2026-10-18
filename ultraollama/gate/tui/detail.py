@@ -66,7 +66,7 @@ class DeviceDetailScreen(Screen[None]):
         app: Any = self.app
         self._seen = app.state.version
         try:
-            d = app.admin.show_device(self.device_id)
+            d = app.gate_admin.show_device(self.device_id)
         except AdminError:
             self.query_one("#detail", Static).update(Text("Device no longer exists.", style="red"))
             return
@@ -129,10 +129,10 @@ class DeviceDetailScreen(Screen[None]):
 
     def action_notes(self) -> None:
         app: Any = self.app
-        d = app.admin.show_device(self.device_id)
+        d = app.gate_admin.show_device(self.device_id)
         self.app.push_screen(
             InputScreen("Notes:", d["notes"]),
-            lambda notes: notes is not None and app._run_admin(app.admin.set_notes, self.device_id, notes),
+            lambda notes: notes is not None and app._run_admin(app.gate_admin.set_notes, self.device_id, notes),
         )
 
 
@@ -164,7 +164,7 @@ class LimitsScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         app: Any = self.app
-        d = app.admin.show_device(self.device_id)
+        d = app.gate_admin.show_device(self.device_id)
         lim = d["limits"]
         with VerticalScroll(classes="dialog wide"):
             yield Label(Text.assemble("Limits for ", t(d["name"]), style="bold"))
@@ -210,7 +210,7 @@ class LimitsScreen(ModalScreen[None]):
             return
         app: Any = self.app
         # Validate everything first, then apply only what changed (no half-applied edits).
-        current = app.admin.show_device(self.device_id)
+        current = app.gate_admin.show_device(self.device_id)
         changes: dict[str, Any] = {}
         for key, label in NUMERIC_LIMITS:
             raw = self.query_one("#lim-" + key, Input).value.strip()
@@ -237,12 +237,12 @@ class LimitsScreen(ModalScreen[None]):
                 expiry = int(raw)
         allowed = self.query_one("#mm", Switch).value
 
-        if changes and app._run_admin(app.admin.set_limits, self.device_id, **changes) is None:
+        if changes and app._run_admin(app.gate_admin.set_limits, self.device_id, **changes) is None:
             return
-        if expiry is not None and app._run_admin(app.admin.set_expiry, self.device_id, expiry) is None:
+        if expiry is not None and app._run_admin(app.gate_admin.set_expiry, self.device_id, expiry) is None:
             return
         if allowed != current["allow_model_management"]:
-            if app._run_admin(app.admin.set_model_management, self.device_id, allowed) is None:
+            if app._run_admin(app.gate_admin.set_model_management, self.device_id, allowed) is None:
                 return
         app.say("Limits updated")
         self.dismiss(None)

@@ -117,10 +117,15 @@ class HubTUI(App[None]):
         log_lines: deque[str] | None = None,
     ) -> None:
         super().__init__()
-        self.admin = admin
-        self.hub = admin.hub
         self.services = services
         self.log_lines = log_lines if log_lines is not None else deque(maxlen=200)
+        self.quit_confirmed = False
+        self._init_hub(admin)
+
+    def _init_hub(self, admin: Admin) -> None:
+        """The hub's own state (also used by the combined TUI)."""
+        self.hub_admin = admin
+        self.hub = admin.hub
         self.selected_node: str | None = None
         self._filter = ""
         self._filter_log = ""
@@ -128,57 +133,75 @@ class HubTUI(App[None]):
         self._pending_focus: str | None = None
         self._seen_event = self.hub.event_seq
         self._log_rendered = -1
-        self.quit_confirmed = False
 
     # ----- layout --------------------------------------------------------------------
+
+    HUB_TABS = ("overview", "nodes", "detail", "models", "log")
+    HUB_TAB_TITLES = {
+        "overview": "1 Overview",
+        "nodes": "2 Nodes",
+        "detail": "3 Node detail",
+        "models": "4 Models",
+        "log": "5 Log",
+    }
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with TabbedContent(initial="overview"):
-            with TabPane("1 Overview", id="overview"):
-                with VerticalScroll():
-                    yield Static(id="warnings", classes="warnings")
-                    yield Static(id="status", classes="panel")
-                    yield Static(id="hub-gpu", classes="panel")
-                    yield Static(id="models-live", classes="panel")
-                    yield Static(id="streams", classes="panel")
-                    yield Static(id="recent", classes="panel")
-            with TabPane("2 Nodes", id="nodes"):
-                yield Input(
-                    placeholder="Filter by name, IP, status, GPU…  (Esc to clear)", id="node-filter", classes="filter"
-                )
-                yield NodeTable(id="node-table", cursor_type="row", zebra_stripes=True, classes="grow")
-            with TabPane("3 Node detail", id="detail"):
-                with VerticalScroll():
-                    yield Static(id="detail-info", classes="panel")
-                    yield Static("GPU utilisation", id="label-gpu", classes="spark-label")
-                    yield Sparkline([], id="spark-gpu")
-                    yield Static("VRAM used", id="label-vram", classes="spark-label")
-                    yield Sparkline([], id="spark-vram")
-                    yield Static("CPU", id="label-cpu", classes="spark-label")
-                    yield Sparkline([], id="spark-cpu")
-                    yield Static(id="detail-net", classes="panel")
-            with TabPane("4 Models", id="models"):
-                yield Static(id="model-progress", classes="panel")
-                yield Static(
-                    Text(
-                        "Automatic: a model that doesn't fit the hub runs split only if a benchmark shows it at least "
-                        "planner.min_gain faster than Ollama. B benchmark · L pin split · F force local · U automatic. "
-                        "Fits '~' = rough (size + 20 %).",
-                        style="dim",
-                    )
-                )
-                yield DataTable(id="model-table", cursor_type="row", zebra_stripes=True, classes="grow")
-            with TabPane("5 Log", id="log"):
-                yield Input(
-                    placeholder="Filter events, e.g. node_join, auth_failed, 192.168.",
-                    id="log-filter",
-                    classes="filter",
-                )
-                yield DataTable(id="log-table", cursor_type="row", zebra_stripes=True, classes="grow")
+            yield from self.compose_hub_panes()
         yield Footer()
 
+    def compose_hub_panes(self) -> ComposeResult:
+        """The hub's tabs (the combined TUI shows them next to the gate's)."""
+        with TabPane(self.HUB_TAB_TITLES["overview"], id="overview"):
+            with VerticalScroll():
+                yield Static(id="hub-warnings", classes="warnings")
+                yield Static(id="hub-status", classes="panel")
+                yield Static(id="hub-gpu", classes="panel")
+                yield Static(id="models-live", classes="panel")
+                yield Static(id="streams", classes="panel")
+                yield Static(id="recent", classes="panel")
+        with TabPane(self.HUB_TAB_TITLES["nodes"], id="nodes"):
+            yield Input(
+                placeholder="Filter by name, IP, status, GPU…  (Esc to clear)", id="node-filter", classes="filter"
+            )
+            yield NodeTable(id="node-table", cursor_type="row", zebra_stripes=True, classes="grow")
+        with TabPane(self.HUB_TAB_TITLES["detail"], id="detail"):
+            with VerticalScroll():
+                yield Static(id="detail-info", classes="panel")
+                yield Static("GPU utilisation", id="label-gpu", classes="spark-label")
+                yield Sparkline([], id="spark-gpu")
+                yield Static("VRAM used", id="label-vram", classes="spark-label")
+                yield Sparkline([], id="spark-vram")
+                yield Static("CPU", id="label-cpu", classes="spark-label")
+                yield Sparkline([], id="spark-cpu")
+                yield Static(id="detail-net", classes="panel")
+        with TabPane(self.HUB_TAB_TITLES["models"], id="models"):
+            yield Static(id="model-progress", classes="panel")
+            yield Static(
+                Text(
+                    "Automatic: a model that doesn't fit the hub runs split only if a benchmark shows it at least "
+                    "planner.min_gain faster than Ollama. B benchmark · L pin split · F force local · U automatic. "
+                    "Fits '~' = rough (size + 20 %).",
+                    style="dim",
+                )
+            )
+            yield DataTable(id="model-table", cursor_type="row", zebra_stripes=True, classes="grow")
+        with TabPane(self.HUB_TAB_TITLES["log"], id="log"):
+            yield Input(
+                placeholder="Filter events, e.g. node_join, auth_failed, 192.168.",
+                id="log-filter",
+                classes="filter",
+            )
+            yield DataTable(id="log-table", cursor_type="row", zebra_stripes=True, classes="grow")
+
     def on_mount(self) -> None:
+        self._mount_hub()
+        if self.services is not None:
+            self.run_worker(self._run_services(), exclusive=True, group="services")
+        self.refresh_visible()
+
+    def _mount_hub(self) -> None:
         nodes = self.query_one("#node-table", DataTable)
         self._node_columns = nodes.add_columns(
             "", "Name", "IP", "Status", "GPU", "VRAM tot/free/lend GB", "GPU %", "CPU/RAM", "Link", "Role", "Tunnel"
@@ -188,9 +211,6 @@ class HubTUI(App[None]):
         )
         self.query_one("#log-table", DataTable).add_columns("Time", "Event", "Detail")
         self.set_interval(REFRESH_INTERVAL, self.refresh_visible)
-        if self.services is not None:
-            self.run_worker(self._run_services(), exclusive=True, group="services")
-        self.refresh_visible()
 
     async def _run_services(self) -> None:
         assert self.services is not None
@@ -255,7 +275,7 @@ class HubTUI(App[None]):
             self.say(text, title="Helpers", severity=severity, timeout=8)
 
     def _update_overview(self, s: dict[str, Any]) -> None:
-        warn = self.query_one("#warnings", Static)
+        warn = self.query_one("#hub-warnings", Static)
         warnings = s["warnings"]
         warn.update(Text("\n".join("⚠ " + safe(w) for w in warnings), style="bold red") if warnings else "")
         warn.display = bool(warnings)
@@ -300,7 +320,7 @@ class HubTUI(App[None]):
                 grid.add_row(label, value)
             else:
                 grid.add_row(label, t(value, "bold red" if str(value).startswith("UNREACHABLE") else ""))
-        self.query_one("#status", Static).update(grid)
+        self.query_one("#hub-status", Static).update(grid)
 
         hw = s.get("hub_hardware") or {}
         live = {g.get("index"): g for g in (hw.get("live") or {}).get("gpus", [])}
@@ -477,7 +497,7 @@ class HubTUI(App[None]):
         table = self.query_one("#model-table", DataTable)
         selected = self._cursor_key(table)
         table.clear()
-        for m in self.admin.models():
+        for m in self.hub_admin.models():
             fits = "?" if m["fits"] is None else ("yes" if m["fits"] else "no → helpers")
             if m["fits"] is not None and not m["fits_estimated"]:
                 fits += " ~"
@@ -593,7 +613,7 @@ class HubTUI(App[None]):
 
     async def _admin(self, cmd: str, **args: Any) -> Any:
         try:
-            result = await self.admin.dispatch(cmd, args)
+            result = await self.hub_admin.dispatch(cmd, args)
         except AdminError as exc:
             self.say(str(exc), severity="error")
             return None

@@ -201,6 +201,7 @@ class State:
         # Called with True/False when a pairing window opens/closes (mTLS relaxes
         # its handshake check meanwhile, see tls.ClientCA.set_pairing_open).
         self.on_pairing_change: Any = None
+        self.on_lockdown_change: Any = None
         self.pairing_history: deque[PairingWindow] = deque(maxlen=50)
         # Unauthenticated noise (failed logins etc.) is capped per client so an
         # attacker can't flush real events out of the bounded audit log.
@@ -311,6 +312,8 @@ class State:
         self.lockdown = on
         if on:
             self.kill_all_streams("lockdown")
+        if self.on_lockdown_change is not None:
+            self.on_lockdown_change(on)  # with the hub in this process: lending pauses too
         self._changed()
 
     # ----- devices -------------------------------------------------------------

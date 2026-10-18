@@ -96,11 +96,16 @@ class GateTUI(App[None]):
         ollama_url: str | None = None,
     ) -> None:
         super().__init__()
-        self.admin = admin
-        self.state = admin.state
         self.services = services
-        self.warnings = warnings or []
         self.log_lines = log_lines if log_lines is not None else deque(maxlen=200)
+        self.quit_confirmed = False  # True only when the owner chose to quit
+        self._init_gate(admin, warnings, ollama_url)
+
+    def _init_gate(self, admin: Admin, warnings: list[str] | None, ollama_url: str | None) -> None:
+        """The gate's own state (also used by the combined TUI)."""
+        self.gate_admin = admin
+        self.state = admin.state
+        self.warnings = warnings or []
         self.ollama_url = ollama_url
         self.ollama = OllamaStatus(reachable=False, error="not checked yet")
         self._seen_version = -1
@@ -113,58 +118,76 @@ class GateTUI(App[None]):
         self._pairing: dict[str, Any] | None = None
         self._pairing_result: Text | None = None  # outcome of the last window we opened
         self._exit_requested = False
-        self.quit_confirmed = False  # True only when the owner chose to quit
 
     # ----- layout ------------------------------------------------------------------
+
+    LOCKDOWN_QUESTION = "LOCKDOWN: reject all traffic, cut every stream and close pairing?\nDevices are kept."
+    GATE_TABS = ("dashboard", "devices", "pairing", "audit", "bans", "settings")
+    GATE_TAB_TITLES = {
+        "dashboard": "Dashboard",
+        "devices": "Devices",
+        "pairing": "Pairing",
+        "audit": "Audit log",
+        "bans": "Bans",
+        "settings": "Settings",
+    }
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with TabbedContent(initial="dashboard"):
-            with TabPane("Dashboard", id="dashboard"):
-                with VerticalScroll():
-                    yield Static(id="lockdown-banner", classes="banner")
-                    yield Static(id="warnings", classes="warnings")
-                    yield Static(id="status")
-                    yield Static(id="ollama")
-                    yield Static(id="log")
-            with TabPane("Devices", id="devices"):
-                yield Input(placeholder="Search name, id, IP, client…  (Esc to clear)", id="device-search")
-                yield DeviceTable(id="device-table", cursor_type="row", zebra_stripes=True)
-            with TabPane("Pairing", id="pairing"):
-                with VerticalScroll():
-                    yield Static(id="pairing-info")
-                    with Horizontal(classes="buttons"):
-                        yield Button("Open pairing window (P)", id="pair-open", variant="primary")
-                        yield Button("Cancel window", id="pair-cancel", variant="error")
-                    yield Static(id="pairing-qr", classes="qr")
-            with TabPane("Audit log", id="audit"):
-                yield Input(
-                    placeholder="Filter by event or text, e.g. pairing, auth_failed, 203.0.113.", id="audit-filter"
-                )
-                yield DataTable(id="audit-table", cursor_type="row", zebra_stripes=True)
-            with TabPane("Bans", id="bans"):
-                with Horizontal(classes="buttons"):
-                    yield Button("Ban an IP…", id="ban-add", variant="error")
-                    yield Button("Lift selected ban (U)", id="ban-remove")
-                yield BanTable(id="ban-table", cursor_type="row", zebra_stripes=True)
-            with TabPane("Settings", id="settings"):
-                with VerticalScroll():
-                    yield Static(
-                        Text(
-                            "Runtime changes last until restart; edit config.toml to keep them.\n"
-                            "limits.* are defaults for devices paired from now on; "
-                            "change an existing device's limits with L on the Devices tab.",
-                            style="dim",
-                        )
-                    )
-                    for key in RUNTIME_SETTINGS:
-                        with Horizontal(classes="setting"):
-                            yield Label(key, classes="setting-key")
-                            yield Input(id="set-" + key.replace(".", "-"), classes="setting-value")
-                            yield Button("Save", id="save-" + key.replace(".", "-"))
+            yield from self.compose_gate_panes()
         yield Footer()
 
+    def compose_gate_panes(self) -> ComposeResult:
+        """The gate's tabs (the combined TUI shows them next to the hub's)."""
+        with TabPane(self.GATE_TAB_TITLES["dashboard"], id="dashboard"):
+            with VerticalScroll():
+                yield Static(id="lockdown-banner", classes="banner")
+                yield Static(id="warnings", classes="warnings")
+                yield Static(id="status")
+                yield Static(id="ollama")
+                yield Static(id="gate-log")
+        with TabPane(self.GATE_TAB_TITLES["devices"], id="devices"):
+            yield Input(placeholder="Search name, id, IP, client…  (Esc to clear)", id="device-search")
+            yield DeviceTable(id="device-table", cursor_type="row", zebra_stripes=True)
+        with TabPane(self.GATE_TAB_TITLES["pairing"], id="pairing"):
+            with VerticalScroll():
+                yield Static(id="pairing-info")
+                with Horizontal(classes="buttons"):
+                    yield Button("Open pairing window (P)", id="pair-open", variant="primary")
+                    yield Button("Cancel window", id="pair-cancel", variant="error")
+                yield Static(id="pairing-qr", classes="qr")
+        with TabPane(self.GATE_TAB_TITLES["audit"], id="audit"):
+            yield Input(placeholder="Filter by event or text, e.g. pairing, auth_failed, 203.0.113.", id="audit-filter")
+            yield DataTable(id="audit-table", cursor_type="row", zebra_stripes=True)
+        with TabPane(self.GATE_TAB_TITLES["bans"], id="bans"):
+            with Horizontal(classes="buttons"):
+                yield Button("Ban an IP…", id="ban-add", variant="error")
+                yield Button("Lift selected ban (U)", id="ban-remove")
+            yield BanTable(id="ban-table", cursor_type="row", zebra_stripes=True)
+        with TabPane(self.GATE_TAB_TITLES["settings"], id="settings"):
+            with VerticalScroll():
+                yield Static(
+                    Text(
+                        "Runtime changes last until restart; edit config.toml to keep them.\n"
+                        "limits.* are defaults for devices paired from now on; "
+                        "change an existing device's limits with L on the Devices tab.",
+                        style="dim",
+                    )
+                )
+                for key in RUNTIME_SETTINGS:
+                    with Horizontal(classes="setting"):
+                        yield Label(key, classes="setting-key")
+                        yield Input(id="set-" + key.replace(".", "-"), classes="setting-value")
+                        yield Button("Save", id="save-" + key.replace(".", "-"))
+
     def on_mount(self) -> None:
+        self._mount_gate()
+        if self.services is not None:
+            self.run_worker(self._run_services(), exclusive=True, group="services")
+        self.refresh_all()
+
+    def _mount_gate(self) -> None:
         devices = self._q("#device-table", DataTable)
         self._device_columns = devices.add_columns(
             "", "Name", "ID", "IP", "Client", "Via", "Last seen", "Now", "Req today", "Tokens today"
@@ -179,9 +202,6 @@ class GateTUI(App[None]):
             self._ollama_client = httpx.AsyncClient(base_url=self.ollama_url, trust_env=False)
             self.set_interval(OLLAMA_POLL_INTERVAL, self.poll_ollama)
             self.call_later(self.poll_ollama)
-        if self.services is not None:
-            self.run_worker(self._run_services(), exclusive=True, group="services")
-        self.refresh_all()
 
     async def _run_services(self) -> None:
         assert self.services is not None
@@ -268,7 +288,7 @@ class GateTUI(App[None]):
         return t(device.name).plain if device else (device_id or "-")[:8]
 
     def _update_dashboard(self) -> None:
-        d = self.admin.dashboard()
+        d = self.gate_admin.dashboard()
         banner = self._q("#lockdown-banner", Static)
         banner.update(
             Text("  LOCKDOWN — all traffic is rejected. Press Ctrl+L to lift.  ", style="bold white on red")
@@ -279,7 +299,7 @@ class GateTUI(App[None]):
 
         warn = self._q("#warnings", Static)
         warnings = list(self.warnings)
-        if is_loopback_host(urlsplit(self.admin.config.base_url).hostname or ""):
+        if is_loopback_host(urlsplit(self.gate_admin.config.base_url).hostname or ""):
             warnings.append("gate.public_url is not set: pairing links point at loopback, phones can't reach them.")
         if self.ollama.reachable is False and self.ollama_url:
             warnings.append(f"Ollama not reachable at {self.ollama_url} ({self.ollama.error})")
@@ -320,7 +340,7 @@ class GateTUI(App[None]):
         self._q("#ollama", Static).update(body)
 
         lines = list(self.log_lines)[-8:]
-        log_box = self._q("#log", Static)
+        log_box = self._q("#gate-log", Static)
         log_box.update(Group(Text("Recent log", style="bold"), *(t(line, "dim") for line in lines)) if lines else "")
         log_box.display = bool(lines)
 
@@ -328,7 +348,7 @@ class GateTUI(App[None]):
         table = self._q("#device-table", DataTable)
         needle = self._search.lower()
         rows: list[tuple[str, list[Text]]] = []
-        for d in sorted(self.admin.list_devices(), key=lambda v: v["paired_at"]):
+        for d in sorted(self.gate_admin.list_devices(), key=lambda v: v["paired_at"]):
             haystack = " ".join(str(d[k] or "") for k in ("name", "id", "last_ip", "client", "user_agent")).lower()
             if needle and needle not in haystack:
                 continue
@@ -396,7 +416,7 @@ class GateTUI(App[None]):
 
     def _update_bans(self) -> None:
         table = self._q("#ban-table", DataTable)
-        bans = sorted(self.admin.list_bans(), key=lambda b: b["created_at"], reverse=True)
+        bans = sorted(self.gate_admin.list_bans(), key=lambda b: b["created_at"], reverse=True)
         rows = [
             (
                 b["key"],
@@ -426,7 +446,7 @@ class GateTUI(App[None]):
         if mine is not None and (window is None or window.id != mine["window_id"]):
             # Our window closed: used, expired, cancelled or replaced (e.g. from the CLI).
             try:
-                status = self.admin.pairing_status(mine["window_id"])
+                status = self.gate_admin.pairing_status(mine["window_id"])
             except AdminError:
                 status = {"state": "gone"}
             if status["state"] == "used" and status.get("device"):
@@ -460,7 +480,7 @@ class GateTUI(App[None]):
         if mine.get("code"):
             parts.append(
                 Text.assemble(
-                    "Code:  ", (mine["code"], "bold reverse"), f"   → type it at {self.admin.config.base_url}/pair"
+                    "Code:  ", (mine["code"], "bold reverse"), f"   → type it at {self.gate_admin.config.base_url}/pair"
                 )
             )
         if mine.get("link_url"):
@@ -478,7 +498,7 @@ class GateTUI(App[None]):
 
     def _fill_settings(self, only_unfocused: bool = False) -> None:
         """Show current values; with ``only_unfocused``, don't clobber the field being edited."""
-        for key, value in self.admin.get_settings().items():
+        for key, value in self.gate_admin.get_settings().items():
             field = self._q("#set-" + key.replace(".", "-"), Input)
             if only_unfocused and field.has_focus:
                 continue
@@ -525,7 +545,7 @@ class GateTUI(App[None]):
         if device_id is None:
             self.say("Select a device first (Devices tab)", severity="warning")
             return
-        device = self._run_admin(self.admin.show_device, device_id)
+        device = self._run_admin(self.gate_admin.show_device, device_id)
         if device is not None:
             action(device)
 
@@ -581,7 +601,7 @@ class GateTUI(App[None]):
 
     def action_pair(self) -> None:
         self.action_tab("pairing")
-        result = self._run_admin(self.admin.open_pairing)
+        result = self._run_admin(self.gate_admin.open_pairing)
         if result is not None:
             self._pairing = result
             self._pairing_result = None
@@ -605,12 +625,12 @@ class GateTUI(App[None]):
         if self.state.lockdown:
             self.push_screen(
                 ConfirmScreen("Lift lockdown and accept traffic again?", danger=False),
-                lambda ok: ok and self._run_admin(self.admin.set_lockdown, False),
+                lambda ok: ok and self._run_admin(self.gate_admin.set_lockdown, False),
             )
         else:
             self.push_screen(
-                ConfirmScreen("LOCKDOWN: reject all traffic, cut every stream and close pairing?\nDevices are kept."),
-                lambda ok: ok and self._run_admin(self.admin.set_lockdown, True),
+                ConfirmScreen(self.LOCKDOWN_QUESTION),
+                lambda ok: ok and self._run_admin(self.gate_admin.set_lockdown, True),
             )
 
     def action_quit_gate(self) -> None:
@@ -636,7 +656,7 @@ class GateTUI(App[None]):
         def ask(d: dict[str, Any]) -> None:
             self.push_screen(
                 ConfirmScreen(f"Revoke {t(d['name']).plain}? It must pair again."),
-                lambda ok: ok and self._run_admin(self.admin.revoke, d["id"]),
+                lambda ok: ok and self._run_admin(self.gate_admin.revoke, d["id"]),
             )
 
         self._with_device(ask)
@@ -646,7 +666,7 @@ class GateTUI(App[None]):
             def go(ok: bool | None) -> None:
                 if not ok:
                     return
-                result = self._run_admin(self.admin.rotate, d["id"])
+                result = self._run_admin(self.gate_admin.rotate, d["id"])
                 if result:
                     body = Text.assemble(
                         "New token (shown once — give it to the device, the old one no longer works):\n\n",
@@ -664,12 +684,12 @@ class GateTUI(App[None]):
             if d["status"] == "suspended":
                 self.push_screen(
                     ConfirmScreen(f"Resume {name}?", danger=False),
-                    lambda ok: ok and self._run_admin(self.admin.resume, d["id"]),
+                    lambda ok: ok and self._run_admin(self.gate_admin.resume, d["id"]),
                 )
             elif d["status"] == "active":
                 self.push_screen(
                     ConfirmScreen(f"Suspend {name}? Its requests are cut until you resume it."),
-                    lambda ok: ok and self._run_admin(self.admin.suspend, d["id"]),
+                    lambda ok: ok and self._run_admin(self.gate_admin.suspend, d["id"]),
                 )
             else:
                 self.say("Revoked devices can't be suspended", severity="warning")
@@ -680,7 +700,7 @@ class GateTUI(App[None]):
         def ask(d: dict[str, Any]) -> None:
             self.push_screen(
                 InputScreen("New name:", t(d["name"]).plain),
-                lambda name: name is not None and self._run_admin(self.admin.rename, d["id"], name),
+                lambda name: name is not None and self._run_admin(self.gate_admin.rename, d["id"], name),
             )
 
         self._with_device(ask)
@@ -697,7 +717,7 @@ class GateTUI(App[None]):
                 return
             self.push_screen(
                 ConfirmScreen(f"Ban {d['last_ip']} until you lift it and suspend {t(d['name']).plain} (its last IP)?"),
-                lambda ok: ok and self._run_admin(self.admin.ban_device_ip, d["id"]),
+                lambda ok: ok and self._run_admin(self.gate_admin.ban_device_ip, d["id"]),
             )
 
         self._with_device(ask)
@@ -709,7 +729,7 @@ class GateTUI(App[None]):
         key = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
         self.push_screen(
             ConfirmScreen(f"Lift the ban on {key}?", danger=False),
-            lambda ok: ok and self._run_admin(self.admin.remove_ban, key),
+            lambda ok: ok and self._run_admin(self.gate_admin.remove_ban, key),
         )
 
     # ----- events -------------------------------------------------------------------------
@@ -744,12 +764,12 @@ class GateTUI(App[None]):
             self.action_pair()
         elif bid == "pair-cancel":
             window_id = self._pairing["window_id"] if self._pairing else None
-            if self._run_admin(self.admin.cancel_pairing, window_id) is not None and window_id is None:
+            if self._run_admin(self.gate_admin.cancel_pairing, window_id) is not None and window_id is None:
                 self.say("No pairing window of yours is open")
         elif bid == "ban-add":
             self.push_screen(
                 InputScreen("IP address to ban (until lifted):", placeholder="203.0.113.7"),
-                lambda ip: ip and self._run_admin(self.admin.add_ban, ip.strip()),
+                lambda ip: ip and self._run_admin(self.gate_admin.add_ban, ip.strip()),
             )
         elif bid == "ban-remove":
             self.action_unban()
@@ -759,10 +779,10 @@ class GateTUI(App[None]):
     def _save_setting(self, slug: str) -> None:
         key = next(k for k in RUNTIME_SETTINGS if k.replace(".", "-") == slug)
         field = self._q("#set-" + slug, Input)
-        if self._run_admin(self.admin.set_setting, key, field.value) is not None:
+        if self._run_admin(self.gate_admin.set_setting, key, field.value) is not None:
             self.say(f"{key} = {field.value} (until restart)")
         # Only reset the field that was saved; other fields may hold unsaved edits.
-        field.value = str(self.admin.get_settings()[key])
+        field.value = str(self.gate_admin.get_settings()[key])
 
     async def on_unmount(self) -> None:
         client = getattr(self, "_ollama_client", None)

@@ -215,3 +215,25 @@ def test_a_slow_reader_does_not_stall_other_devices(pool):
             timeout=10,
         )
         assert r.status_code == 200 and time.monotonic() - start < 5
+
+
+class _Channel:
+    closed = False
+
+
+def test_lockdown_cuts_devices_and_pauses_lending(pool):
+    from ultraollama.gate.admin.service import Admin
+    from ultraollama.power.hub.nodes import Node
+    from ultraollama.serve import link_lockdown
+
+    link_lockdown(pool.state, pool.hub)
+    node = Node(node_id="n1", name="desk", channel=_Channel(), lend_state="lending")
+    pool.call(lambda: pool.hub.registry.nodes.__setitem__("n1", node))
+    admin = Admin(pool.state, Config(), None)
+    pool.call(lambda: admin.set_lockdown(True))
+    assert wait_for(lambda: node.status == "paused", 3)
+    r = httpx.post(pool.gate_url + "/api/chat", headers=pool.headers(), json=chat(), timeout=10)
+    assert r.status_code == 503
+    pool.call(lambda: admin.set_lockdown(False))
+    assert wait_for(lambda: node.status == "lending", 3)
+    assert httpx.post(pool.gate_url + "/api/chat", headers=pool.headers(), json=chat(), timeout=10).status_code == 200

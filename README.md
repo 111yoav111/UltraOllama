@@ -66,6 +66,37 @@ phone --HTTPS + device token--> gate (:8443) --in-process--> hub front door --> 
   listener unless you ask for one. `ultraollama config migrate` turns it on
   for a migrated OllamaGate setup.
 
+## The admin TUI
+
+`ultraollama serve` with both parts shows one window:
+
+| Key | Tab | What it shows |
+|---|---|---|
+| `1` | Overview | the hub: front door, Ollama, queue, control plane, live models, streams |
+| `2` | Helpers | the helper PCs (Enter opens one: GPUs, telemetry, network) |
+| `3` | Models | each model's size, fit, engine, plan and measured speeds |
+| `4` | Log | the hub's event log |
+| `5` | Remote | the gate: lockdown state, warnings, Ollama status, recent log |
+| `6` | Devices | paired devices, what they are doing now, today's usage |
+| `7` | Pairing | open a pairing window (code, QR, link) |
+| `8` | Audit | the gate's audit log (metadata only) |
+| `9` | Bans | the one ban list (gate and control plane) |
+| `0` | Settings | runtime settings |
+
+Keys act on the tab you are on: on Helpers, `p` pauses a helper and
+`k` kicks it; on Models, `b` benchmarks, `l` pins split mode, `f` forces
+Ollama, `u` goes back to automatic; on Devices, `r` revokes, `s` suspends,
+`l` sets limits. Elsewhere `p` opens pairing. `/` filters or searches the tab
+you are on.
+
+**Ctrl+L is the one-key lockdown**: every remote device is refused, their
+streams are cut, pairing closes and every helper stops lending (a running
+split model gives its GPUs back). Devices and helpers are kept; Ctrl+L again
+lifts it. `ultraollama gate lockdown on|off` does the same from a shell.
+
+`q` quits (after asking). If the TUI itself ever crashes, both parts keep
+serving headless and say so on stderr.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -127,6 +127,12 @@ class Hub:
         self.event("control_start", port=self.control.port, fingerprint=self.fingerprint)
         return self.control
 
+    async def set_lockdown(self, on: bool) -> None:
+        """Lockdown pauses lending: no helper is used and a running split model gives its GPUs back."""
+        self.registry.set_lockdown(on)
+        if on:
+            await self.split.stop(reason="lockdown")
+
     async def stop_control(self) -> None:
         if self.control is not None:
             await self.control.close()

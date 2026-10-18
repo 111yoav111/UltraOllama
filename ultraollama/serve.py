@@ -21,6 +21,7 @@ import asyncio
 import os
 from collections import deque
 from pathlib import Path
+from typing import Any
 
 import typer
 
@@ -51,6 +52,18 @@ def load(config_path: Path | None) -> tuple[Config, bool]:
     return config, program == "gate"
 
 
+def link_lockdown(state: Any, hub: Any) -> None:
+    """The gate's lockdown also pauses lending: remote devices and helpers stop together."""
+    pending: set[asyncio.Future[Any]] = set()
+
+    def changed(on: bool) -> None:
+        task = asyncio.ensure_future(hub.set_lockdown(on))
+        pending.add(task)
+        task.add_done_callback(pending.discard)
+
+    state.on_lockdown_change = changed
+
+
 def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root: bool, hub: bool = True) -> None:
     from .gate.__main__ import prepare as prepare_gate
     from .power.__main__ import _run_hub_tui, prepare_hub
@@ -71,6 +84,8 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
         transport = InProcessTransport(the_hub.app) if the_hub is not None else None
         bans = the_hub.hub.bans if the_hub is not None else None
         the_gate = prepare_gate(config, no_tui, log_lines, upstream_transport=transport, ban_list=bans)
+        if the_hub is not None:
+            link_lockdown(the_gate.state, the_hub.hub)
     if no_tui:
         if the_hub is not None:
             the_hub.print_banner()
@@ -86,12 +101,28 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
             running_gate = await the_gate.start() if the_gate is not None else None
             servers = [(p.server, r.server_task) for p, r in ((the_hub, running_hub), (the_gate, running_gate)) if r]
             if not no_tui:
-                if the_hub is not None:
+                from .gate.__main__ import run_tui_or_go_headless
+
+                if the_hub is not None and the_gate is not None:
+                    from .pool_tui import PoolTUI
+                    from .power.admin.service import Admin as HubAdmin
+
+                    tui = PoolTUI(
+                        the_gate.admin,
+                        HubAdmin(the_hub.hub),
+                        services=running_hub.server_task,
+                        warnings=the_gate.warnings,
+                        log_lines=log_lines,
+                        ollama_url=config.gate_upstream,
+                    )
+                    await run_tui_or_go_headless(
+                        tui, the_hub.server, running_hub.server_task, log_lines, "ultraollama gate|power ..."
+                    )
+                elif the_hub is not None:
                     await _run_hub_tui(
                         the_hub.hub, the_hub.server, running_hub.server_task, log_lines, config.logging.level
                     )
                 else:
-                    from .gate.__main__ import run_tui_or_go_headless
                     from .gate.tui.app import GateTUI
 
                     tui = GateTUI(

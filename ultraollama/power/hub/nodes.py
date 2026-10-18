@@ -174,6 +174,9 @@ class Node:
     lend_state: str = "lending"
     lend_reason: str = ""
     hub_paused: bool = False
+    # Lockdown (the owner's one key in the combined TUI or `ultraollama gate lockdown`): nothing is
+    # borrowed from any helper until it is lifted. In memory only, like the gate's lockdown.
+    locked_down: bool = False
     tunnel_mode: str = "secure"
     incompatible: str = ""
     first_seen: float = field(default_factory=time.time)
@@ -199,7 +202,7 @@ class Node:
             return "incompatible"
         if not self.connected:
             return "offline"
-        if self.hub_paused:
+        if self.hub_paused or self.locked_down:
             return "paused"
         return self.lend_state
 
@@ -322,6 +325,7 @@ class NodeRegistry:
         self.emit = emit
         self.heartbeat_timeout = heartbeat_timeout
         self.nodes: dict[str, Node] = {}
+        self.locked_down = False
         if state is not None:
             self._load(state.data.get("nodes", {}))
 
@@ -391,6 +395,7 @@ class NodeRegistry:
         node.protocol = safe_text(hello["protocol"], 16)
         node.incompatible = ""
         node.channel = channel
+        node.locked_down = self.locked_down
         node.connected_at = time.time()
         node.last_seen = time.time()
         node.last_heartbeat = time.monotonic()
@@ -454,6 +459,13 @@ class NodeRegistry:
         return [n for n in self.connected if now - n.last_heartbeat > self.heartbeat_timeout]
 
     # ----- owner actions -------------------------------------------------------------------
+
+    def set_lockdown(self, on: bool) -> None:
+        """Pause lending from every helper (on) or let them lend again (off). Their own pauses stay."""
+        self.locked_down = on
+        for node in self.nodes.values():
+            node.locked_down = on
+        self.emit("lending_locked" if on else "lending_unlocked")
 
     def set_hub_paused(self, node: Node, paused: bool) -> None:
         node.hub_paused = paused

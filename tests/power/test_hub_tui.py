@@ -50,9 +50,9 @@ async def test_overview_nodes_detail_log(tmp_path, hub_key):  # noqa: F811
     try:
         async with app.run_test(size=(180, 50)) as pilot:
             await pilot.pause()
-            assert "Control plane" in plain(app, "#status") and "1 lending" in plain(app, "#status")
+            assert "Control plane" in plain(app, "#hub-status") and "1 lending" in plain(app, "#hub-status")
             fp = format_fingerprint(public_key_fingerprint(hub_key.public_key()))  # whole, to compare
-            assert fp[:47] in plain(app, "#status") and fp[48:] in plain(app, "#status")
+            assert fp[:47] in plain(app, "#hub-status") and fp[48:] in plain(app, "#hub-status")
             await shot(app, "overview")
 
             await pilot.press("2")
