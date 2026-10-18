@@ -51,6 +51,7 @@ from ..core.channel import PRE_AUTH_MAX_FRAME, Channel
 from ..core.encrypt_layer import MAX_FRAME, CryptoError, SessionCrypto, public_key_fingerprint
 from .helper_pairing import HelperPairing, proof
 from .nodes import Node, NodeRegistry
+from .remote import admission_problem, where
 
 log = logging.getLogger("ollamapower.control")
 
@@ -267,6 +268,11 @@ class ControlServer:
             self._fail(ip, "revoked helper")
             await self._reject(channel, "revoked", "the hub's owner removed this helper; pair it again to rejoin")
             return None
+        remote_mode, place = self.config.remote_helpers, where(ip)
+        if place == "internet" and remote_mode == "tailscale":
+            self._fail(ip, "helper outside the LAN, not over Tailscale")
+            await self._reject(channel, "bad_token", admission_problem(remote_mode, place, paired=False))
+            return None
         paired_with = None
         if hello.get("pairing_proof"):
             # Joining with a pairing code or link. Refuse an incompatible helper before the window is used up.
@@ -289,6 +295,12 @@ class ControlServer:
                 reason = "this hub only accepts paired helpers: pair it with ultraollama power nodes pair"
             await self._reject(channel, "bad_token", reason)
             return None
+        own_token = paired_with is not None or self.pairing.check(node_id, hello["token"])
+        problem = admission_problem(remote_mode, place, own_token)
+        if problem:
+            self._fail(ip, "unpaired remote helper")
+            await self._reject(channel, "bad_token", problem)
+            return None
         legacy = channel.crypto.legacy
         if legacy or not protocol.compatible(hello["protocol"]):
             reason = (
@@ -306,6 +318,9 @@ class ControlServer:
             await self._reject(channel, "full", f"the hub already has {self.config.max_nodes} helpers")
             return None
         node, replaced = self.registry.attach(hello, ip, channel)
+        node.remote = remote_mode == "tailscale" and place == "tailnet"
+        if node.remote and node.tunnel_mode == "direct":
+            self.registry.set_tunnel_mode(node, "secure")  # never unencrypted across the internet
         self.bans.succeeded(ip)  # only a real login (never a protocol-1 session) clears the count
         if replaced is not None:
             # The helper ended everything it had started over the old connection when it

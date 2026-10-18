@@ -177,6 +177,8 @@ class Node:
     # Lockdown (the owner's one key in the combined TUI or `ultraollama gate lockdown`): nothing is
     # borrowed from any helper until it is lifted. In memory only, like the gate's lockdown.
     locked_down: bool = False
+    # Connected from outside the LAN over Tailscale (control.remote_helpers, see hub/remote.py).
+    remote: bool = False
     tunnel_mode: str = "secure"
     incompatible: str = ""
     first_seen: float = field(default_factory=time.time)
@@ -299,6 +301,7 @@ class Node:
             "lending": self.lending,
             "hub_paused": self.hub_paused,
             "tunnel_mode": self.tunnel_mode,
+            "remote": self.remote,
             "tunnel_effective": self.tunnel_effective,
             "role": "split" if self.split_model else "idle",
             "split_model": self.split_model,
@@ -475,6 +478,8 @@ class NodeRegistry:
     def set_tunnel_mode(self, node: Node, mode: str) -> None:
         if mode not in TUNNEL_MODES:
             raise ValueError(f"tunnel mode must be one of {', '.join(TUNNEL_MODES)}")
+        if node.remote and mode == "direct":
+            raise ValueError(f"{node.name} is outside the LAN: its tunnel stays secure")
         node.tunnel_mode = mode
         self._save(node)
         self.emit("node_tunnel", node=node.node_id, name=node.name, mode=mode)

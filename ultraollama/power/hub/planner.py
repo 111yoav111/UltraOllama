@@ -57,6 +57,7 @@ class Device:
     ram: bool = False  # system RAM (a CPU device), not a GPU's own memory
     bandwidth: float = 0.0  # bytes/s; 0 = the default for its kind
     rtt: float = 0.0  # seconds for a round trip between the hub and this device's machine
+    remote: bool = False  # a helper outside the LAN (hub/remote.py): filled after every LAN device
 
     @property
     def speed(self) -> float:
@@ -249,9 +250,9 @@ def plan_split(
     if fits_on_hub(info, ctx, hub, margin):
         raise PlanError(f"{model} fits on the hub's GPU alone; Ollama runs it faster without helpers")
     # ``helpers`` come best first; _fill takes the last device first, so reverse, then order by speed
-    # (stable: equally fast helpers keep the caller's preference).
-    gpus = sorted((d for d in reversed(helpers) if not d.ram), key=lambda d: d.speed)
-    rams = sorted((d for d in reversed(helpers) if d.ram), key=lambda d: d.speed)
+    # (stable: equally fast helpers keep the caller's preference), helpers outside the LAN last.
+    gpus = sorted((d for d in reversed(helpers) if not d.ram), key=lambda d: (not d.remote, d.speed))
+    rams = sorted((d for d in reversed(helpers) if d.ram), key=lambda d: (not d.remote, d.speed))
     ram_budget = 0
     if hub_ram is not None:
         ram_budget = max(0, hub_ram.budget - device_reserve(info, ctx) - info.input_bytes - info.other_bytes)

@@ -673,7 +673,9 @@ class HubTUI(App[None]):
             (info["code"], "bold"),
             f"   on the helper: ultraollama agent --hub {info['address']} --join {info['code']}\n\n",
             qr.render_text(info["link"]),
-            f"\nLink: {info['link']}\n\nHub key: {format_fingerprint(info['fingerprint'])}\n",
+            f"\nLink: {info['link']}\n",
+            f"Outside the LAN (Tailscale): {info['remote_link']}\n" if info.get("remote_link") else "",
+            f"\nHub key: {format_fingerprint(info['fingerprint'])}\n",
             ("The code proves the hub's key to the helper. One helper, until it expires.", "dim"),
         )
         self.push_screen(MessageScreen("Add a helper", body))

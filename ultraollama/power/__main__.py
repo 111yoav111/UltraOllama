@@ -377,6 +377,7 @@ def prepare_hub(config: Config, i_know: bool = False, gate_in_front: bool = Fals
     from .files import load_or_create_hub_key, private_dir, token_fix, token_problem
     from .hub.frontdoor.app import create_app
     from .hub.frontdoor.server import build_server
+    from .hub.remote import where
     from .hub.runtime import Hub
     from .state import StateError, StateStore
 
@@ -409,6 +410,23 @@ def prepare_hub(config: Config, i_know: bool = False, gate_in_front: bool = Fals
         events = NullEventLog()
 
     the_hub = Hub(config, state, events)
+    if config.control.enabled and config.control.remote_helpers == "tailscale":
+        from ..config import ConfigError
+        from ..gate.network import tailscale_info
+
+        try:
+            the_hub.tailnet = tailscale_info()
+        except ConfigError as exc:
+            why = str(exc).replace("network.mode = 'tailscale' but ", "")  # the gate's wording
+            typer.secho(f"control.remote_helpers = 'tailscale', but {why}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(2) from None
+        if config.control.host not in ("0.0.0.0", "::", "") and where(config.control.host) != "tailnet":
+            the_hub.extra_warnings.append(
+                f"control.host = {config.control.host} isn't reachable over Tailscale; remote helpers can't join"
+            )
+        the_hub.extra_warnings.append(
+            f"Experimental: helpers outside the LAN may join over Tailscale ({the_hub.tailnet.dns_name}), paired only"
+        )
     token, problem = token_problem(config.env_path)
     if problem:
         the_hub.extra_warnings.append(f"{problem}; {token_fix(config.env_path)}. Helpers can't join until then.")
@@ -791,6 +809,8 @@ def nodes_pair(
     typer.echo(f"  On the helper: ultraollama agent --hub {safe(info['address'])} --join {info['code']}\n")
     typer.echo(qr.render_text(info["link"]))
     typer.echo(f"  Or the link:   ultraollama agent --join '{safe(info['link'])}'\n")
+    if info.get("remote_link"):
+        typer.echo(f"  Outside the LAN (over Tailscale): ultraollama agent --join '{safe(info['remote_link'])}'\n")
     typer.echo(f"  Hub key (SHA-256): {format_fingerprint(info['fingerprint'])}")
     typer.echo("  The code proves the hub's key to the helper: no fingerprint to compare by hand.")
     typer.echo("  Wrong address? Pass --address with the one helpers reach this PC at.")

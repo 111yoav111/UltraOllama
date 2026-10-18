@@ -90,6 +90,7 @@ class Identities:
                 "name": node.name,
                 "status": "revoked" if pairing and pairing.revoked(node.node_id) else node.status,
                 "credential": "own token" if pairing and pairing.paired(node.node_id) else "cluster token",
+                "remote": node.remote,
                 "last_seen": node.last_seen,
                 "last_ip": node.ip or None,
             }
@@ -102,6 +103,7 @@ class Identities:
                         "name": entry.get("name") or node_id[:8],
                         "status": "offline",
                         "credential": "own token",
+                        "remote": False,
                         "last_seen": None,
                         "last_ip": None,
                     },

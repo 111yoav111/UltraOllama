@@ -156,6 +156,9 @@ class ControlConfig:
     # Helpers may log in with the shared cluster token from .env. Helpers paired with a code or link
     # have their own token; once every helper is paired, false refuses the shared one.
     allow_cluster_token: bool = True
+    # Experimental: "tailscale" lets helpers outside the LAN join over Tailscale (paired only,
+    # used only when the LAN can't hold a model). "off" = as before. See power/hub/remote.py.
+    remote_helpers: str = "off"
 
 
 @dataclass
@@ -432,11 +435,23 @@ class Config:
                 "control.allowed_networks is empty, so no helper could connect: list your LAN ranges "
                 "(see config.example.toml) or set control.enabled = false"
             )
+        networks = []
         for cidr in c.allowed_networks:
             try:
-                ipaddress.ip_network(cidr, strict=False)
+                networks.append(ipaddress.ip_network(cidr, strict=False))
             except ValueError:
                 raise ConfigError(f"invalid control.allowed_networks entry {cidr!r}") from None
+        from .power.hub.remote import REMOTE_MODES, TAILNET
+
+        if c.remote_helpers not in REMOTE_MODES:
+            raise ConfigError(f"control.remote_helpers must be one of {', '.join(REMOTE_MODES)}")
+        if c.remote_helpers == "tailscale" and not all(
+            any(t.version == n.version and t.subnet_of(n) for n in networks) for t in TAILNET
+        ):
+            raise ConfigError(
+                "control.remote_helpers = 'tailscale' needs Tailscale's ranges (100.64.0.0/10 and "
+                "fd7a:115c:a1e0::/48, or fc00::/7) in control.allowed_networks"
+            )
         from .power.llamacpp.variants import BACKENDS
 
         if self.llamacpp.backend not in BACKENDS:

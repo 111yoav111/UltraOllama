@@ -53,6 +53,10 @@ max_pending_per_ip = 4
 # Helpers paired with a code or link (`ultraollama power nodes pair`) get their own token.
 # Once every helper is paired, false refuses the shared cluster token from .env.
 allow_cluster_token = true
+# Experimental: "tailscale" lets helpers outside the LAN join over Tailscale. They must be
+# paired, their tunnel is always encrypted, and they get layers only when the hub and the
+# LAN helpers can't hold a model. Realistic for big MoE models; see the README. "off" = as before.
+remote_helpers = "off"
 
 [llamacpp]
 # The llama.cpp build used for split mode (pinned and SHA-256 checked).

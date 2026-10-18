@@ -172,13 +172,16 @@ class Admin:
         window = hub.control.pairing.open_window(ttl=p.ttl_seconds, max_attempts=p.max_attempts)
         hub.event("helper_pairing_open", expires=int(window.expires_at))
         port = hub.control.port or hub.config.control.port  # where it really listens
-        return {
+        info = {
             "code": format_code(window.code),
             "link": make_link(host, port, hub.fingerprint, window.secret),
             "address": f"{host}:{port}",
             "fingerprint": hub.fingerprint,
             "expires_at": window.expires_at,
         }
+        if hub.tailnet is not None:  # control.remote_helpers = "tailscale": a link for helpers outside the LAN
+            info["remote_link"] = make_link(hub.tailnet.dns_name, port, hub.fingerprint, window.secret)
+        return info
 
     # ----- dispatch --------------------------------------------------------------------
 

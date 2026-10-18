@@ -101,6 +101,8 @@ class Hub:
         b = config.bans
         self.bans = BanList(b.failures, b.window_seconds, b.ban_seconds, b.max_ban_seconds)
         self.fingerprint = ""
+        # gate.network.TailscaleInfo when control.remote_helpers = "tailscale" (checked at start).
+        self.tailnet: Any = None
         self.local_static: dict[str, Any] = {}
         self.local_sample: dict[str, Any] = {}
         self.split = SplitEngine(self)

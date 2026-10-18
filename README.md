@@ -169,6 +169,41 @@ cluster token, until it is paired again. Once every helper is paired, set
 `control.allow_cluster_token = false` to stop accepting the shared token at
 all. Helpers that already use the cluster token keep working unchanged.
 
+## Helpers outside the LAN (experimental)
+
+A friend's gaming PC or the one at the office can lend its GPU over
+[Tailscale](https://tailscale.com). It is **off by default**:
+
+```toml
+[control]
+remote_helpers = "tailscale"
+```
+
+Then `ultraollama power nodes pair` also prints a link with the hub's
+Tailscale name; on the other PC (in your tailnet), `ultraollama agent --join '<that link>'`.
+
+What changes with it on:
+
+- A helper connecting from a Tailscale address must be **paired** (its own
+  token); the shared cluster token works on the LAN only. Any other address
+  outside the LAN is refused, whatever `control.allowed_networks` says.
+- Its tunnel is always `secure` (encrypted by the hub, inside WireGuard).
+- It is a **last resort**: it gets layers only when the hub, its RAM and the
+  LAN helpers can't hold the model. And as always, automatic split mode needs
+  a benchmark showing it faster than Ollama before it is used.
+
+**What to expect, honestly.** Every token crosses the network to each helper
+at least once. At a 30 ms round trip, one remote helper caps generation at
+about 16 tokens/s however fast its GPU, and real numbers are lower. A dense
+model that fits at home is nearly always faster without it. The realistic
+case is a big **MoE** model (Mixtral, Qwen3-235B-A22B, DeepSeek-style) that
+doesn't fit at home at all, or would page from disk: there a remote GPU can
+turn "unusable" into "slow but fine". If the benchmark says split is slower,
+Ollama keeps serving the model.
+
+With `remote_helpers = "off"`, nothing changes: helpers on a tailnet that
+`allowed_networks` already admitted keep working as before.
+
 ## Everything paired, in one list
 
 Under `ultraollama serve`, every paired thing is a device with roles: a

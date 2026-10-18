@@ -281,6 +281,7 @@ def helper_device(node: Node, endpoint: dict[str, Any]) -> Device:
         ram=ram,
         bandwidth=float(node.capabilities.get("ram_bandwidth") or 0) if ram else 0.0,
         rtt=max(0.0, min(rtt_ms, 1000.0)) / 1000,
+        remote=node.remote,
     )
 
 
@@ -458,15 +459,7 @@ class SplitEngine:
         by_node = {x.node.node_id: x for x in s.leases}
         devices = [d for x in s.leases for d in helper_devices(x.node, x.endpoint)]
         try:
-            s.plan = plan_split(
-                s.model,
-                info,
-                s.ctx,
-                hub_devices,
-                devices,
-                self.config.planner.memory_margin,
-                hub_ram=self.hub_ram(free=True),
-            )
+            s.plan = self._plan(s, info, hub_devices, devices)
         except PlanError as exc:
             raise SplitUnavailable(str(exc)) from None
         # Helpers that got no layers are released now; the rest in llama.cpp's device order (= --rpc order).
@@ -502,6 +495,21 @@ class SplitEngine:
             layers=s.plan.units,
             load_s=round(time.time() - s.started, 1),
         )
+
+    def _plan(self, s: SplitSession, info: Any, hub_devices: list[Device], devices: list[Device]) -> SplitPlan:
+        """Place the layers. Helpers outside the LAN are a last resort: a plan without them comes first."""
+        margin, hub_ram = self.config.planner.memory_margin, self.hub_ram(free=True)
+        remote = {x.node.node_id for x in s.leases if x.node.remote}
+        if remote:
+            lan = [d for d in devices if d.node_id not in remote]
+            try:
+                plan = plan_split(s.model, info, s.ctx, hub_devices, lan, margin, hub_ram=hub_ram)
+            except PlanError:
+                pass  # doesn't fit without them
+            else:
+                if plan.helpers:
+                    return plan
+        return plan_split(s.model, info, s.ctx, hub_devices, devices, margin, hub_ram=hub_ram)
 
     async def _ensure_llamacpp(self) -> LlamaCpp:
         if self.binaries is not None:
