@@ -91,6 +91,8 @@ gen_tokens = 128
 
 [gate]
 # The internet-facing door: paired devices only (OllamaGate's [server]).
+enabled = false              # true: `ultraollama serve` runs the gate next to the hub
+                             # (`ollamagate serve` / `ultraollama gate serve` always run it)
 host = "127.0.0.1"           # interface to listen on: "0.0.0.0" or a LAN IP for direct mode
                              # (tailscale mode picks the Tailscale IP itself)
 port = 8443

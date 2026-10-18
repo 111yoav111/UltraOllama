@@ -21,6 +21,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from ...common.inproc import InProcessTransport, device_extensions
 from ...common.textsafe import safe_text
 from ..config import Config
 from ..state import RequestLogEntry, State
@@ -188,6 +189,11 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_wrapper)
 
 
+def device_policy(device: Any, limits: Any) -> dict[str, Any]:
+    """What the hub needs to know about the device a request is for (in-process only, never sent anywhere)."""
+    return {"id": device.id, "priority": limits.priority}
+
+
 def create_app(
     config: Config,
     state: State,
@@ -196,6 +202,9 @@ def create_app(
     upstream_transport: httpx.AsyncBaseTransport | None = None,
     client_ca: ClientCA | None = None,
 ) -> FastAPI:
+    """The gate's app. ``upstream_transport`` is the in-process hop to the hub when both run in one process
+    (``common/inproc.py``); the device each request is for then travels with it."""
+    in_process = isinstance(upstream_transport, InProcessTransport)
     trusted = parse_networks(config.network.trusted_proxies)
     if client_ca is not None:
         state.on_pairing_change = client_ca.set_pairing_open
@@ -500,7 +509,11 @@ def create_app(
             # 9. Forward.
             http: httpx.AsyncClient = request.app.state.http
             upstream_request = http.build_request(
-                method, path, content=body or None, headers=build_upstream_headers(request.headers)
+                method,
+                path,
+                content=body or None,
+                headers=build_upstream_headers(request.headers),
+                extensions=device_extensions(device_policy(device, limits)) if in_process else None,
             )
             sent = True
             try:

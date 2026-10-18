@@ -1,0 +1,66 @@
+"""``ultraollama serve`` as a real process: both doors come up, and one Ctrl+C stops both."""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+
+from .power.conftest import ThreadedServer, free_port, wait_for
+from .power.fake_ollama import make_fake_ollama
+
+
+@pytest.fixture
+def fake_ollama():
+    app, rec = make_fake_ollama()
+    server = ThreadedServer(app).start()
+    yield server
+    server.stop()
+
+
+def _answers(url: str) -> bool:
+    try:
+        httpx.get(url, timeout=1)
+        return True
+    except httpx.HTTPError:
+        return False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="sends SIGINT")
+def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_ollama):
+    hub_port, gate_port = free_port(), free_port()
+    (tmp_path / "config.toml").write_text(
+        f'[ollama]\nurl = "{fake_ollama.url}"\n'
+        f"[hub]\nport = {hub_port}\n"
+        "[control]\nenabled = false\n"
+        f"[gate]\nenabled = true\nport = {gate_port}\n"
+        '[tls]\nmode = "off"\n'
+    )
+    env = {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path)}
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "ultraollama", "serve", "--no-tui", "--allow-root"],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        hub, gate = f"http://127.0.0.1:{hub_port}", f"http://127.0.0.1:{gate_port}"
+        assert wait_for(lambda: _answers(hub + "/api/version") and _answers(gate + "/me"), 20), "doors not up"
+        assert httpx.get(hub + "/api/tags", timeout=5).status_code == 200  # this machine's clients
+        assert httpx.get(gate + "/api/tags", timeout=5).status_code == 401  # devices need a token
+        proc.send_signal(signal.SIGINT)
+        start = time.monotonic()
+        out, _ = proc.communicate(timeout=30)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    assert time.monotonic() - start < 20
+    assert "front door" in out and "OllamaGate listening" in out and "forwards in-process to the hub" in out
+    assert not _answers(hub + "/api/version") and not _answers(gate + "/me")

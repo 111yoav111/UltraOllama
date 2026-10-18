@@ -72,6 +72,9 @@ def plan(gate_dir: Path | None, power_dir: Path | None, target: Path) -> Plan:
     gate = _read(gate_dir / "config.toml") if gate_dir else None
     power = _read(power_dir / "config.toml") if power_dir else None
     p.config, p.notes = merge_configs(gate, power)
+    if gate_dir is not None and gate_dir.is_dir():
+        # An OllamaGate setup (even one without a config.toml) wants its gate: `ultraollama serve` runs it.
+        p.config.setdefault("gate", {}).setdefault("enabled", True)
     cfg = Config(config_dir=target)
     apply_data(cfg, p.config)
     cfg.validate()  # the merged file must load

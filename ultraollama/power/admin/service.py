@@ -202,7 +202,7 @@ class Admin:
                 raise AdminError(str(exc)) from None
             return {"forgotten": node.node_id}
         if cmd == "bans.lift":
-            if hub.control is None or not hub.control.bans.unban(str(args.get("ip", ""))):
+            if not hub.bans.unban(str(args.get("ip", ""))):
                 raise AdminError("no such ban")
             hub.event("ban_lifted", ip=str(args.get("ip")))
             return {"lifted": args.get("ip")}

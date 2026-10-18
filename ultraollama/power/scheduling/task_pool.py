@@ -37,6 +37,11 @@ class TaskPriority(enum.IntEnum):
     LOW = 4
 
     @classmethod
+    def from_device(cls, value: str | None) -> TaskPriority:
+        """A gate device's priority (low | normal | high). CRITICAL stays reserved for local clients."""
+        return {"low": cls.LOW, "high": cls.HIGH}.get(str(value or "").lower(), cls.NORMAL)
+
+    @classmethod
     def from_header(cls, value: str | None) -> TaskPriority:
         """Parse an ``X-OllamaPower-Priority`` value; anything unknown is NORMAL."""
         if not value:

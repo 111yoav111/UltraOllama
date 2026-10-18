@@ -43,6 +43,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.requests import ClientDisconnect
 
 from ....common.aio import reap, wait_for
+from ....common.inproc import DEVICE_SCOPE_KEY
 from ....common.textsafe import safe_text
 from ...config import is_loopback_host
 from ...scheduling.request_queue import QueueFull, Ticket
@@ -242,10 +243,17 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
         target = request.scope.get("raw_path", path.encode()).decode("latin-1")
         if request.url.query:
             target += "?" + request.url.query
-        priority = TaskPriority.from_header(request.headers.get(PRIORITY_HEADER))
-        bench = hmac.compare_digest(request.headers.get(BENCH_HEADER, "").encode(), hub.bench_secret.encode())
+        # A request from the gate (in this process) carries the paired device; its priority is the
+        # device's. Local clients may set theirs with X-OllamaPower-Priority.
+        device = request.scope.get(DEVICE_SCOPE_KEY)
+        if device is not None:
+            priority = TaskPriority.from_device(device.get("priority"))
+            bench = False
+        else:
+            priority = TaskPriority.from_header(request.headers.get(PRIORITY_HEADER))
+            bench = hmac.compare_digest(request.headers.get(BENCH_HEADER, "").encode(), hub.bench_secret.encode())
         forced = request.headers.get(ENGINE_HEADER) if bench else None
-        stream = hub.register_stream(method, path, priority)
+        stream = hub.register_stream(method, path, priority, device=str(device.get("id", "")) if device else "")
         ticket = Ticket(priority)
         http: httpx.AsyncClient = request.app.state.http
         inference = method == "POST" and path in INFERENCE_ENDPOINTS

@@ -22,6 +22,7 @@ from typing import Any
 
 import httpx
 
+from ...common.bans import BanList
 from ...common.ollama_client import OllamaStatus, human_bytes, probe
 from ...common.proxy import GenerationStats
 from .. import __version__
@@ -60,6 +61,8 @@ class ActiveStream:
     path: str
     priority: TaskPriority
     model: str = ""
+    # The paired device it came through the gate for (its id), "" for a local client.
+    device: str = ""
     engine: str = ENGINE_LOCAL
     id: int = field(default_factory=lambda: next(_stream_ids))
     started: float = field(default_factory=time.monotonic)
@@ -92,6 +95,9 @@ class Hub:
         self.event_seq = 0
         self.registry = NodeRegistry(state, self.event, config.control.heartbeat_timeout)
         self.control: ControlServer | None = None
+        # One ban list for the control plane and, in one process with the hub, the gate.
+        b = config.bans
+        self.bans = BanList(b.failures, b.window_seconds, b.ban_seconds, b.max_ban_seconds)
         self.fingerprint = ""
         self.local_static: dict[str, Any] = {}
         self.local_sample: dict[str, Any] = {}
@@ -114,7 +120,7 @@ class Hub:
         from ..core.encrypt_layer import public_key_fingerprint
 
         self.fingerprint = public_key_fingerprint(key.public_key())
-        self.control = ControlServer(self.config.control, self.registry, key, token, self.event, self.config.bans)
+        self.control = ControlServer(self.config.control, self.registry, key, token, self.event, self.bans)
         self.control.on_rpc = self.split.on_rpc
         self.control.on_node_state = self.split.on_node_state
         await self.control.start(sock)
@@ -140,8 +146,8 @@ class Hub:
 
     # ----- streams ---------------------------------------------------------------------
 
-    def register_stream(self, method: str, path: str, priority: TaskPriority) -> ActiveStream:
-        stream = ActiveStream(method=method, path=path, priority=priority)
+    def register_stream(self, method: str, path: str, priority: TaskPriority, device: str = "") -> ActiveStream:
+        stream = ActiveStream(method=method, path=path, priority=priority, device=device)
         self.streams[stream.id] = stream
         return stream
 
@@ -158,6 +164,7 @@ class Hub:
             path=stream.path,
             model=stream.model,
             priority=stream.priority.name.lower(),
+            device=stream.device,
             engine=stream.engine,
             status=status,
             outcome=outcome,
@@ -316,9 +323,7 @@ class Hub:
                 "configured": self.config.control.enabled,
                 "port": self.control.port if self.control is not None and self.control.server else None,
                 "fingerprint": self.fingerprint,
-                "bans": {ip: None if left is None else round(left) for ip, left in self.control.bans.active().items()}
-                if self.control
-                else {},
+                "bans": {ip: None if left is None else round(left) for ip, left in self.bans.active().items()},
             },
             "hub_hardware": {**self.local_static, "live": self.local_sample},
             "events": list(self.recent_events)[-20:],

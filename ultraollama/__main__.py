@@ -15,6 +15,7 @@ import typer
 from . import __version__
 from .gate.__main__ import cli as gate_cli
 from .power.__main__ import cli as power_cli
+from .power.agent.cli import agent_cli
 from .power.cli_common import tolerant_stdio
 
 cli = typer.Typer(
@@ -24,6 +25,7 @@ cli = typer.Typer(
 )
 cli.add_typer(gate_cli, name="gate", help="The secure remote door: pairing, devices, limits (was `ollamagate`)")
 cli.add_typer(power_cli, name="power", help="The hub and its helpers: split big models across PCs (was `ollamapower`)")
+cli.add_typer(agent_cli, name="agent", help="Run this PC as a helper that lends its GPU/CPU to a hub")
 
 
 config_cli = typer.Typer(no_args_is_help=True, help="The one config.toml both programs read")
@@ -72,6 +74,22 @@ def config_migrate(
     migrate.apply(plan)
     typer.secho("Done. Both programs now use the new dir.", fg=typer.colors.GREEN)
     typer.echo("The old dirs were left as they were; delete them once everything works.")
+
+
+@cli.command()
+def serve(
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+    gate: bool | None = typer.Option(None, "--gate/--no-gate", help="Run the gate too (default: gate.enabled)"),
+    hub: bool = typer.Option(
+        True, "--hub/--no-hub", help="Run the hub (off: the gate alone, forwarding over loopback)"
+    ),
+    no_tui: bool = typer.Option(False, "--no-tui", help="Run headless with plain logs"),
+    allow_root: bool = typer.Option(False, "--allow-root", help="Run even as root/Administrator (not recommended)"),
+) -> None:
+    """Run this PC's part: the hub, and the gate in front of it when enabled (one process)."""
+    from .serve import serve as run
+
+    run(config_path, gate, no_tui, allow_root, hub)
 
 
 @cli.command()

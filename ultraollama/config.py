@@ -208,6 +208,9 @@ class PlannerConfig:
 class GateConfig:
     """The internet-facing door (OllamaGate's ``[server]``)."""
 
+    # Whether `ultraollama serve` starts the gate next to the hub. Off by default: no new listener
+    # unless the owner asks for one. (`ollamagate serve` always runs it.)
+    enabled: bool = False
     host: str = "127.0.0.1"
     port: int = 8443
     # Public base URL used in pairing links/QR codes, e.g. "https://my-pc.tailnet.ts.net:8443".
@@ -700,6 +703,8 @@ def translate_legacy(data: dict[str, typing.Any], gate_file: bool = False) -> tu
                 raise ConfigError("[server] is the old name of [gate]; keep only [gate]")
             data["gate"] = data.pop("server")
             notes.append("[server] is now [gate]")
+        # An OllamaGate setup wants its gate: `ultraollama serve` runs it too.
+        data.setdefault("gate", {}).setdefault("enabled", True)
         old = data.pop("ollama", None)
         if isinstance(old, dict):
             url = old.pop("url", None)
