@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from ollamapower.hub.planner import MIB, Device, PlanError, device_reserve, plan_split, unit_sizes
-from ollamapower.ollama.gguf import GGUFInfo
+from ultraollama.power.hub.planner import MIB, Device, PlanError, device_reserve, plan_split, unit_sizes
+from ultraollama.power.ollama.gguf import GGUFInfo
 
 GIB = 1024 * MIB
 
@@ -118,7 +118,7 @@ def test_kv_cache_grows_with_context():
 
 
 def test_per_layer_cache_places_more_layers_and_is_counted_per_device():
-    from ollamapower.ollama.gguf import KVLayer
+    from ultraollama.power.ollama.gguf import KVLayer
 
     ctx = 32768
     full = model(layers=10, layer_gb=0.5)
@@ -136,7 +136,7 @@ def test_per_layer_cache_places_more_layers_and_is_counted_per_device():
 
 
 def test_device_reserve_grows_with_the_context():
-    from ollamapower.hub.planner import DEVICE_OVERHEAD, UBATCH, compute_buffer
+    from ultraollama.power.hub.planner import DEVICE_OVERHEAD, UBATCH, compute_buffer
 
     info = model()
     info.feed_forward_length = 14336  # Llama-3-8B widths
@@ -154,8 +154,8 @@ def test_device_reserve_grows_with_the_context():
 
 def test_compute_buffer_matches_llama_cpp_on_a_tiny_model(tmp_path):
     """b11347 on CPU, tiny model (n_embd 256, n_ff 512), -fa on: 8.0 / 36.0 / 132.0 MiB plus small change."""
-    from ollamapower.hub.planner import compute_buffer
-    from ollamapower.ollama.gguf import read_gguf
+    from ultraollama.power.hub.planner import compute_buffer
+    from ultraollama.power.ollama.gguf import read_gguf
 
     from .tiny_gguf import write_tiny_llama
 
@@ -166,7 +166,7 @@ def test_compute_buffer_matches_llama_cpp_on_a_tiny_model(tmp_path):
 
 
 def test_output_device_reserves_the_logits_of_a_ubatch():
-    from ollamapower.hub.planner import UBATCH
+    from ultraollama.power.hub.planner import UBATCH
 
     info = model(layers=4)
     info.vocab_size = 152064  # Qwen2.5
@@ -254,7 +254,7 @@ def test_moe_models_are_predicted_much_faster_than_dense_ones_of_the_same_size()
 
 
 def test_paging_from_disk_is_what_makes_a_big_model_crawl_on_one_pc():
-    from ollamapower.hub.planner import predict_local
+    from ultraollama.power.hub.planner import predict_local
 
     info = model(layers=12)
     pooled = plan_split("m", info, 1024, [], [ram("laptop", 10.0, node="a")], hub_ram=ram("hub", 5.0))

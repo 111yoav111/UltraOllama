@@ -9,9 +9,9 @@ import sys
 
 import pytest
 
-from ollamapower.agent.tunnel import EchoTarget, HelperRelay, same_ip
-from ollamapower.core.tunnel import TunnelError, TunnelIdentity, check_cert_pem, splice
-from ollamapower.hub.tunnel import HubRelay, TunnelClient, measure
+from ultraollama.power.agent.tunnel import EchoTarget, HelperRelay, same_ip
+from ultraollama.power.core.tunnel import TunnelError, TunnelIdentity, check_cert_pem, splice
+from ultraollama.power.hub.tunnel import HubRelay, TunnelClient, measure
 
 
 @pytest.fixture(scope="module")
@@ -161,7 +161,7 @@ async def _refused(reader: asyncio.StreamReader) -> bool:
 
 
 async def test_helper_relay_counts_each_hub_connection_once(ids, monkeypatch):
-    from ollamapower.agent import tunnel as agent_tunnel
+    from ultraollama.power.agent import tunnel as agent_tunnel
 
     monkeypatch.setattr(agent_tunnel, "MAX_CONNECTIONS", 3)
     relay = secure_relay(ids)
@@ -206,7 +206,7 @@ async def test_helper_relay_counts_each_hub_connection_once(ids, monkeypatch):
 
 
 async def test_hub_relay_counts_each_local_connection_once(ids, monkeypatch):
-    from ollamapower.hub import tunnel as hub_tunnel
+    from ultraollama.power.hub import tunnel as hub_tunnel
 
     monkeypatch.setattr(hub_tunnel, "MAX_LOCAL_CONNECTIONS", 3)
     relay = secure_relay(ids)
@@ -311,7 +311,7 @@ def test_same_ip(a, b, same):
 
 
 def test_loopback_peer_uid_reads_the_client_row(tmp_path):
-    from ollamapower.core.tunnel import loopback_peer_uid
+    from ultraollama.power.core.tunnel import loopback_peer_uid
 
     table = tmp_path / "tcp"
     table.write_text(
@@ -326,7 +326,7 @@ def test_loopback_peer_uid_reads_the_client_row(tmp_path):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the owner check reads /proc/net/tcp")
 async def test_hub_relay_refuses_other_local_users(ids, monkeypatch):
-    from ollamapower.core import tunnel as core_tunnel
+    from ultraollama.power.core import tunnel as core_tunnel
 
     relay = secure_relay(ids)
     target = await echo_through(relay)
@@ -353,7 +353,7 @@ async def test_hub_relay_refuses_other_local_users(ids, monkeypatch):
 
 
 def test_unreadable_proc_is_unknown_not_a_refusal(tmp_path):
-    from ollamapower.core.tunnel import UNKNOWN, loopback_peer_uid
+    from ultraollama.power.core.tunnel import UNKNOWN, loopback_peer_uid
 
     assert loopback_peer_uid(1, 2, (str(tmp_path / "missing"),)) == UNKNOWN
 

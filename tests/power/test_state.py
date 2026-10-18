@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from ollamapower import state as st
+from ultraollama.power import state as st
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
 

@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from ollamapower.aio import reap
+from ultraollama.power.aio import reap
 
 
 async def test_reap_cancels_and_waits():
@@ -73,7 +73,7 @@ async def test_reaping_while_being_cancelled_still_waits_for_every_task():
 
 
 async def test_wait_for_keeps_a_cancellation_that_races_the_result():
-    from ollamapower.aio import wait_for
+    from ultraollama.power.aio import wait_for
 
     loop = asyncio.get_running_loop()
     fut = loop.create_future()
@@ -91,7 +91,7 @@ async def test_wait_for_keeps_a_cancellation_that_races_the_result():
 
 
 async def test_wait_for_times_out():
-    from ollamapower.aio import wait_for
+    from ultraollama.power.aio import wait_for
 
     with pytest.raises(TimeoutError):
         await wait_for(asyncio.sleep(5), 0.01)

@@ -7,11 +7,11 @@ import json
 
 import pytest
 
-from ollamagate.bans import BanList
-from ollamagate.server.policy import apply_body_policy, filter_model_list, model_allowed, normalize_model, scrub_response
-from ollamagate.server.queue import PriorityGate
-from ollamagate.server.usage import UsageCounter
-from ollamagate.state import DeviceLimits
+from ultraollama.gate.bans import BanList
+from ultraollama.gate.server.policy import apply_body_policy, filter_model_list, model_allowed, normalize_model, scrub_response
+from ultraollama.gate.server.queue import PriorityGate
+from ultraollama.gate.server.usage import UsageCounter
+from ultraollama.gate.state import DeviceLimits
 
 
 def body(**kw) -> bytes:
@@ -266,7 +266,7 @@ def test_escalation_reaches_the_maximum():
 
 
 def test_slot_granted_then_cancelled_is_released_via_ticket():
-    from ollamagate.server.queue import Ticket
+    from ultraollama.gate.server.queue import Ticket
 
     async def run():
         gate = PriorityGate(1)
@@ -319,7 +319,7 @@ def test_large_non_streamed_body_still_counted_exactly():
 
 
 def test_rpm_retry_after_after_limit_lowered():
-    from ollamagate.ratelimit import RateLimiter
+    from ultraollama.gate.ratelimit import RateLimiter
 
     rl = RateLimiter(60, 60.0)
     for i in range(10):
@@ -369,7 +369,7 @@ def test_scrub_modelfile_adapter_and_relative_from():
 
 
 def test_ban_table_is_bounded(monkeypatch):
-    import ollamagate.bans as bans_mod
+    import ultraollama.gate.bans as bans_mod
 
     monkeypatch.setattr(bans_mod, "MAX_TRACKED_CLIENTS", 5)
     bans = BanList(threshold=1)
@@ -382,7 +382,7 @@ def test_ban_table_is_bounded(monkeypatch):
 
 
 def test_noisy_audit_has_a_global_cap():
-    from ollamagate.state import NOISY_EVENTS_PER_MINUTE_TOTAL, State
+    from ultraollama.gate.state import NOISY_EVENTS_PER_MINUTE_TOTAL, State
 
     state = State()
     for i in range(1000):  # every hit from a different /64

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from ollamapower.config import Config, ConfigError, load_config
+from ultraollama.power.config import Config, ConfigError, load_config
 
 
 def test_defaults_are_valid_and_safe(tmp_path):
@@ -60,9 +60,9 @@ def test_unknown_env_section(tmp_path):
 def test_example_config_is_the_default(tmp_path):
     from pathlib import Path
 
-    from ollamapower import config as c
+    from ultraollama.power import config as c
 
-    root = Path(__file__).parent.parent
+    root = Path(__file__).resolve().parents[2] / "docs" / "ollamapower"
     packaged = Path(c.__file__).parent / "config.example.toml"
     assert (root / "config.example.toml").read_text() == packaged.read_text()
     cfg = load_config(packaged, env={"OLLAMAPOWER_CONFIG_DIR": str(tmp_path)})
@@ -104,7 +104,7 @@ def test_bad_env_values(tmp_path, name, value):
 
 
 def test_unreadable_config_is_a_config_error(tmp_path):
-    from ollamapower.agent.config import load_agent_config
+    from ultraollama.power.agent.config import load_agent_config
 
     (tmp_path / "config.toml").mkdir()
     (tmp_path / "agent.toml").mkdir()
@@ -116,7 +116,7 @@ def test_unreadable_config_is_a_config_error(tmp_path):
 
 def test_env_overrides_for_the_other_file_are_ignored(tmp_path):
     """Hub and agent read one environment: a helper's setting must not break hub commands, and vice versa."""
-    from ollamapower.agent.config import load_agent_config
+    from ultraollama.power.agent.config import load_agent_config
 
     env = {
         "OLLAMAPOWER_CONFIG_DIR": str(tmp_path),
@@ -136,7 +136,7 @@ def test_env_overrides_for_the_other_file_are_ignored(tmp_path):
 
 @pytest.mark.parametrize("name", ["OLLAMAPOWER_HUB__NOPE", "OLLAMAPOWER_LENDINGG__MAX_VRAM_GB"])
 def test_env_typos_are_still_errors(tmp_path, name):
-    from ollamapower.agent.config import load_agent_config
+    from ultraollama.power.agent.config import load_agent_config
 
     with pytest.raises(ConfigError):
         load_config(env={"OLLAMAPOWER_CONFIG_DIR": str(tmp_path), name: "1"})
@@ -145,7 +145,7 @@ def test_env_typos_are_still_errors(tmp_path, name):
 
 
 def test_saving_agent_rules_keeps_the_file_value_of_env_overrides(tmp_path):
-    from ollamapower.agent.config import load_agent_config, save_agent_config
+    from ultraollama.power.agent.config import load_agent_config, save_agent_config
 
     (tmp_path / "agent.toml").write_text("[lending]\nmax_vram_gb = 4.0\n")
     cfg = load_agent_config(tmp_path, env={"OLLAMAPOWER_LENDING__MAX_VRAM_GB": "8"})
@@ -160,10 +160,10 @@ def test_agent_example_is_the_default(tmp_path):
     from dataclasses import asdict
     from pathlib import Path
 
-    from ollamapower import config as c
-    from ollamapower.agent.config import AgentConfig, load_agent_config
+    from ultraollama.power import config as c
+    from ultraollama.power.agent.config import AgentConfig, load_agent_config
 
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[2] / "docs" / "ollamapower"
     packaged = Path(c.__file__).parent / "agent.example.toml"
     assert (root / "agent.example.toml").read_text() == packaged.read_text()
     loaded = load_agent_config(tmp_path, path=packaged)

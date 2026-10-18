@@ -1,4 +1,4 @@
-from ollamagate.server.netutil import parse_networks, resolve_client_ip
+from ultraollama.gate.server.netutil import parse_networks, resolve_client_ip
 
 TRUSTED = parse_networks(["10.0.0.0/8", "127.0.0.1/32"])
 

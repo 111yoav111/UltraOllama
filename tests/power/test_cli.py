@@ -10,12 +10,12 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from ollamapower import __version__
-from ollamapower.__main__ import cli
-from ollamapower.admin import ipc
-from ollamapower.admin.service import Admin
-from ollamapower.core.auth import TOKEN_ENV
-from ollamapower.files import read_env_file
+from ultraollama.power import __version__
+from ultraollama.power.__main__ import cli
+from ultraollama.power.admin import ipc
+from ultraollama.power.admin.service import Admin
+from ultraollama.power.core.auth import TOKEN_ENV
+from ultraollama.power.files import read_env_file
 
 from .conftest import free_port, wait_for
 
@@ -44,7 +44,7 @@ def test_agent_example_config_prints_the_packaged_example():
     from pathlib import Path
 
     result = run("agent", "example-config")
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[2] / "docs" / "ollamapower"
     assert result.exit_code == 0
     assert result.output == (root / "agent.example.toml").read_text(encoding="utf-8")
 
@@ -118,7 +118,7 @@ def test_help_and_hints_match_current_behaviour(cfg_env):
 
 
 def test_forget_hub_parses_the_address_like_agent_hub(cfg_env):
-    from ollamapower.agent.pinning import KnownHubs
+    from ultraollama.power.agent.pinning import KnownHubs
 
     known = KnownHubs(cfg_env / "known_hub")
     known.pin("fd00::1:9000", "ab" * 32)
@@ -138,8 +138,8 @@ def test_forget_hub_parses_the_address_like_agent_hub(cfg_env):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="fake llama.cpp programs are POSIX scripts")
 def test_config_dir_option_and_llamacpp_config_dir(cfg_env, tmp_path):
-    from ollamapower.agent.pinning import KnownHubs
-    from ollamapower.llamacpp.install import Pins
+    from ultraollama.power.agent.pinning import KnownHubs
+    from ultraollama.power.llamacpp.install import Pins
 
     from .fake_llamacpp import install_fakes
 
@@ -196,7 +196,7 @@ def test_models_suggest_over_the_admin_channel(admin_frontdoor, client):
 
 
 def test_control_text_tells_off_from_not_running():
-    from ollamapower.cli_common import control_text
+    from ultraollama.power.cli_common import control_text
 
     assert control_text({"enabled": True, "configured": True, "port": 9000}) == "port 9000"
     off = control_text({"enabled": False, "configured": False, "port": None})

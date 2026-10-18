@@ -14,11 +14,11 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 
-from ollamagate.config import Config, ConfigError
-from ollamagate.server import pairing, tls
-from ollamagate.server.app import create_app
-from ollamagate.server.runner import TLSInfo, build_server
-from ollamagate.state import State
+from ultraollama.gate.config import Config, ConfigError
+from ultraollama.gate.server import pairing, tls
+from ultraollama.gate.server.app import create_app
+from ultraollama.gate.server.runner import TLSInfo, build_server
+from ultraollama.gate.state import State
 
 from .conftest import ThreadedServer
 

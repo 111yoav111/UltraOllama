@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import time
 
-from ollamapower.scheduling.load_balancer import LoadBalancer, NodeState, NodeStatus
-from ollamapower.scheduling.task_pool import MAX_SKIPS, TaskPriority, TaskStatus
+from ultraollama.power.scheduling.load_balancer import LoadBalancer, NodeState, NodeStatus
+from ultraollama.power.scheduling.task_pool import MAX_SKIPS, TaskPriority, TaskStatus
 
 
 def make_lb(result: bool = True):

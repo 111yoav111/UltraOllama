@@ -1,7 +1,7 @@
 """Pin a llama.cpp release: download every archive OllamaPower may use and record its SHA-256.
 
 llama.cpp publishes no checksums, so we compute them once, here, and ship
-them in ``ollamapower/llamacpp/pins.json``. Every machine then refuses any
+them in ``ultraollama/power/llamacpp/pins.json``. Every machine then refuses any
 download that doesn't match. Run it from a trusted network:
 
     python scripts/pin_llamacpp.py b11347
@@ -18,8 +18,8 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ollamapower.llamacpp.install import RELEASE_URL  # noqa: E402
-from ollamapower.llamacpp.variants import archives_for  # noqa: E402
+from ultraollama.power.llamacpp.install import RELEASE_URL  # noqa: E402
+from ultraollama.power.llamacpp.variants import archives_for  # noqa: E402
 
 TARGETS = [
     ("macos", "arm64", "metal"),
@@ -53,7 +53,7 @@ def main(tag: str) -> None:
                     size += len(chunk)
             archives[name] = {"size": size, "sha256": h.hexdigest()}
             print(f"{size / 1e6:8.1f} MB  {h.hexdigest()}  {name}", file=sys.stderr)
-    out = Path(__file__).resolve().parent.parent / "ollamapower" / "llamacpp" / "pins.json"
+    out = Path(__file__).resolve().parent.parent / "ultraollama" / "power" / "llamacpp" / "pins.json"
     out.write_text(json.dumps({"tag": tag, "build": int(tag.lstrip("b")), "archives": archives}, indent=2) + "\n")
     print(f"wrote {out}", file=sys.stderr)
 

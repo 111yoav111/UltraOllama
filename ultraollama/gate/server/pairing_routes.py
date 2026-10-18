@@ -40,7 +40,7 @@ _ASSETS = {
 
 
 def _load_asset(name: str) -> bytes:
-    return resources.files("ollamagate.web").joinpath(name).read_bytes()
+    return resources.files("ultraollama.gate.web").joinpath(name).read_bytes()
 
 
 def _json(status: int, payload: dict) -> JSONResponse:

@@ -8,11 +8,11 @@ import os
 from rich.console import Console
 from textual.widgets import DataTable, TabbedContent
 
-from ollamapower.admin.service import Admin
-from ollamapower.agent.pinning import format_fingerprint
-from ollamapower.core.encrypt_layer import public_key_fingerprint
-from ollamapower.hub.tui.app import HubTUI
-from ollamapower.tui.widgets import ConfirmScreen
+from ultraollama.power.admin.service import Admin
+from ultraollama.power.agent.pinning import format_fingerprint
+from ultraollama.power.core.encrypt_layer import public_key_fingerprint
+from ultraollama.power.hub.tui.app import HubTUI
+from ultraollama.power.tui.widgets import ConfirmScreen
 
 from .test_control import Setup, hub_key, until  # noqa: F401 - fixture
 
@@ -159,7 +159,7 @@ async def test_slash_from_overview_types_into_the_filter(tmp_path, hub_key):  # 
 
 
 async def test_models_tab_pins_and_shows_why(tmp_path, hub_key):  # noqa: F811
-    from ollamapower.ollama.client import InstalledModel
+    from ultraollama.power.ollama.client import InstalledModel
 
     s = Setup(tmp_path, hub_key)
     await s.start()

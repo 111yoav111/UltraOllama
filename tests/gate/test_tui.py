@@ -7,14 +7,14 @@ import os
 
 import pytest
 
-from ollamagate.admin.service import Admin
-from ollamagate.config import Config
-from ollamagate.server import auth, pairing
-from ollamagate.state import DeviceStatus, State
+from ultraollama.gate.admin.service import Admin
+from ultraollama.gate.config import Config
+from ultraollama.gate.server import auth, pairing
+from ultraollama.gate.state import DeviceStatus, State
 from textual.widgets import TabbedContent
 
-from ollamagate.tui.app import GateTUI
-from ollamagate.tui.widgets import ConfirmScreen
+from ultraollama.gate.tui.app import GateTUI
+from ultraollama.gate.tui.widgets import ConfirmScreen
 
 SHOTS = os.environ.get("OLLAMAGATE_TUI_SHOTS")  # set to a directory to save SVG screenshots
 

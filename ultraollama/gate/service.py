@@ -38,7 +38,8 @@ def _config_dir_env() -> str | None:
 
 
 def _serve_command(config_path: Path | None, python: str | None = None) -> list[str]:
-    cmd = [python or sys.executable, "-m", "ollamagate", "serve", "--no-tui"]
+    # Units installed before the merge run `-m ollamagate`, which still works through the alias package.
+    cmd = [python or sys.executable, "-m", "ultraollama.gate", "serve", "--no-tui"]
     if config_path is not None:
         cmd += ["--config", str(config_path.resolve())]
     return cmd

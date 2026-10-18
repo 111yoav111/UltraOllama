@@ -234,9 +234,9 @@ def test_kill_before_first_byte(gate, client):
 def test_upstream_down_returns_502(make_config, client):
     import socket
 
-    from ollamagate.server import auth
-    from ollamagate.server.app import create_app
-    from ollamagate.state import State
+    from ultraollama.gate.server import auth
+    from ultraollama.gate.server.app import create_app
+    from ultraollama.gate.state import State
 
     from .conftest import ThreadedServer
 
@@ -258,7 +258,7 @@ def test_upstream_down_returns_502(make_config, client):
 
 
 def test_suspended_device_403(gate, client):
-    from ollamagate.state import DeviceStatus
+    from ultraollama.gate.state import DeviceStatus
 
     gate.device.status = DeviceStatus.SUSPENDED
     r = client.get(gate.url + "/api/tags", headers=bearer(gate.token))

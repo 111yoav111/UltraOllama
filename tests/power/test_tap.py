@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from ollamapower.hub.frontdoor.proxy import MAX_TAP_LINE, GenerationTap
+from ultraollama.power.hub.frontdoor.proxy import MAX_TAP_LINE, GenerationTap
 
 FINAL = {
     "done": True,

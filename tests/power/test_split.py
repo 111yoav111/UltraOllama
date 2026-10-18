@@ -20,19 +20,19 @@ from typing import Any
 import httpx
 import pytest
 
-from ollamapower.admin.ipc import AdminError
-from ollamapower.admin.service import Admin
-from ollamapower.agent.client import AgentClient
-from ollamapower.agent.config import AgentConfig
-from ollamapower.core.auth import new_token
-from ollamapower.core.encrypt_layer import generate_rsa_keypair
-from ollamapower.eventlog import EventLog
-from ollamapower.hub.frontdoor.app import create_app
-from ollamapower.hub.frontdoor.server import build_server
-from ollamapower.hub.planner import Device
-from ollamapower.hub.runtime import Hub
-from ollamapower.llamacpp.install import Pins
-from ollamapower.state import StateStore
+from ultraollama.power.admin.ipc import AdminError
+from ultraollama.power.admin.service import Admin
+from ultraollama.power.agent.client import AgentClient
+from ultraollama.power.agent.config import AgentConfig
+from ultraollama.power.core.auth import new_token
+from ultraollama.power.core.encrypt_layer import generate_rsa_keypair
+from ultraollama.power.eventlog import EventLog
+from ultraollama.power.hub.frontdoor.app import create_app
+from ultraollama.power.hub.frontdoor.server import build_server
+from ultraollama.power.hub.planner import Device
+from ultraollama.power.hub.runtime import Hub
+from ultraollama.power.llamacpp.install import Pins
+from ultraollama.power.state import StateStore
 
 from .conftest import ThreadedServer, wait_for
 from .fake_llamacpp import install_fakes
@@ -429,8 +429,8 @@ def test_relay_only_accepts_the_hub(cluster, client):
 
 
 def test_secure_relay_refuses_a_wrong_certificate_and_plain_tcp(cluster, client):
-    from ollamapower.core.tunnel import TunnelIdentity
-    from ollamapower.hub.tunnel import TunnelClient
+    from ultraollama.power.core.tunnel import TunnelIdentity
+    from ultraollama.power.hub.tunnel import TunnelClient
 
     c = cluster
     c.admin("models.plan", model="tiny", ctx=512)
@@ -567,7 +567,7 @@ def test_plan_refuses_unknown_and_bad_input(cluster):
 
 
 def test_idle_session_stops_after_keep_alive(cluster, client, monkeypatch):
-    from ollamapower.hub.engines import split as split_mod
+    from ultraollama.power.hub.engines import split as split_mod
 
     c = cluster
     c.hub.config.split.keep_alive = 0.2
@@ -631,8 +631,8 @@ def test_embeddings_from_a_chat_model_split_mode_serves_are_refused_without_stop
 async def test_hub_shutdown_stops_the_session_even_with_background_work_pending():
     import types
 
-    from ollamapower.config import Config
-    from ollamapower.hub.engines.split import SplitEngine, SplitSession
+    from ultraollama.power.config import Config
+    from ultraollama.power.hub.engines.split import SplitEngine, SplitSession
 
     hub = types.SimpleNamespace(config=Config(), streams={}, event=lambda *a, **k: None)
     engine = SplitEngine(hub)
@@ -647,8 +647,8 @@ async def test_hub_shutdown_stops_the_session_even_with_background_work_pending(
 
 
 def test_a_helper_lending_its_cpu_is_planned_as_ram_at_its_own_speed():
-    from ollamapower.hub.engines.split import helper_device
-    from ollamapower.hub.nodes import Node, clean_capabilities
+    from ultraollama.power.hub.engines.split import helper_device
+    from ultraollama.power.hub.nodes import Node, clean_capabilities
 
     node = Node("n1", "laptop", capabilities=clean_capabilities({"ram_bandwidth": 30e9}))
     node.net_tests.append({"rtt_ms": 4.0})  # Wi-Fi
@@ -660,7 +660,7 @@ def test_a_helper_lending_its_cpu_is_planned_as_ram_at_its_own_speed():
 
 
 def test_a_helper_lends_its_gpu_and_its_ram_in_one_session(tmp_path, fake_ollama, make_config, client, monkeypatch):
-    from ollamapower.agent import rpc_manager
+    from ultraollama.power.agent import rpc_manager
 
     monkeypatch.setattr(rpc_manager, "cpu_cap_mib", lambda rules: 4096)
     c, close = make_cluster(tmp_path, fake_ollama, make_config, hub_devices=[], allow_cpu=True)
@@ -691,7 +691,7 @@ def _small_gpu(choose):
 def test_the_hubs_gpus_are_what_its_llama_cpp_can_drive(tmp_path, fake_ollama, make_config):
     """Regression (macOS CI): a GPU in the hardware report that the installed llama.cpp doesn't list
     (a CPU build, or a GPU it can't drive) must not count, or split mode is refused for "fitting" on it."""
-    from ollamapower.llamacpp.binaries import LlamaCpp
+    from ultraollama.power.llamacpp.binaries import LlamaCpp
 
     c, close = make_cluster(tmp_path, fake_ollama, make_config, hub_devices=[])
     try:
@@ -707,9 +707,9 @@ def test_the_hubs_gpus_are_what_its_llama_cpp_can_drive(tmp_path, fake_ollama, m
 async def test_requests_waiting_for_the_split_slot_go_by_priority():
     # The front door lets hub.max_concurrency requests through; llama-server has one slot, so
     # the order is decided here: a critical request that arrives last still goes next.
-    from ollamapower.hub.engines.split import SplitSession
-    from ollamapower.scheduling.request_queue import Ticket
-    from ollamapower.scheduling.task_pool import TaskPriority
+    from ultraollama.power.hub.engines.split import SplitSession
+    from ultraollama.power.scheduling.request_queue import Ticket
+    from ultraollama.power.scheduling.task_pool import TaskPriority
 
     slot = SplitSession(model="m", ctx=512).slot
     running = Ticket(TaskPriority.NORMAL)

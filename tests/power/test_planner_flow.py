@@ -12,12 +12,12 @@ from typing import Any
 import httpx
 import pytest
 
-from ollamapower.config import Config
-from ollamapower.hub import plans as plans_mod
-from ollamapower.hub.benchmark import make_prompt
-from ollamapower.hub.runtime import Hub
-from ollamapower.ollama.client import InstalledModel
-from ollamapower.state import StateStore
+from ultraollama.power.config import Config
+from ultraollama.power.hub import plans as plans_mod
+from ultraollama.power.hub.benchmark import make_prompt
+from ultraollama.power.hub.runtime import Hub
+from ultraollama.power.ollama.client import InstalledModel
+from ultraollama.power.state import StateStore
 
 from .conftest import wait_for
 from .test_split import chat, make_cluster
@@ -189,7 +189,7 @@ def test_degraded_until_retry_after_and_helpers_back(book, monkeypatch):
     plans, hub, helpers = book
     hub.config.planner.retry_after = 0.2
     now = [time.time()]  # a fake clock: a loaded test machine must not end the cool-down early
-    monkeypatch.setattr("ollamapower.hub.plans.time.time", lambda: now[0])
+    monkeypatch.setattr("ultraollama.power.hub.plans.time.time", lambda: now[0])
     plans.decide("big:70b", run(10.0), [run(20.0, helpers=helpers)])
     plans.fail("big:70b", "desk disconnected", ["line 1", "GGML_ASSERT x"])
     assert plans.route("big:70b") is None
@@ -209,7 +209,7 @@ def auto(book, monkeypatch):
     """Automatic benchmarks on a fake clock, with a fake benchmark whose split runs give ``outcome``."""
     plans, hub, helpers = book
     now = [1_000_000.0]
-    monkeypatch.setattr("ollamapower.hub.plans.time.time", lambda: now[0])
+    monkeypatch.setattr("ultraollama.power.hub.plans.time.time", lambda: now[0])
     outcome: dict[str, Any] = {"ok": False, "error": "llama-server exited with code 1"}
     calls: list[bool] = []
 
@@ -225,7 +225,7 @@ def auto(book, monkeypatch):
     async def facts(model: str, refresh: bool = False) -> dict[str, Any]:
         return {"worth_splitting": True}
 
-    monkeypatch.setattr("ollamapower.hub.benchmark.benchmark_model", fake_benchmark)
+    monkeypatch.setattr("ultraollama.power.hub.benchmark.benchmark_model", fake_benchmark)
     monkeypatch.setattr(plans, "facts", facts)
 
     def cycle() -> list[str]:
@@ -288,7 +288,7 @@ def test_transient_failures_back_off_exponentially_up_to_a_cap(book, monkeypatch
     plans, hub, helpers = book
     hub.config.planner.retry_after = 120.0
     now = [1_000_000.0]
-    monkeypatch.setattr("ollamapower.hub.plans.time.time", lambda: now[0])
+    monkeypatch.setattr("ultraollama.power.hub.plans.time.time", lambda: now[0])
     plans.decide("big:70b", run(10.0), [run(20.0, helpers=helpers)])
     waits = []
     for _ in range(8):
@@ -312,7 +312,7 @@ def test_transient_failures_back_off_exponentially_up_to_a_cap(book, monkeypatch
 def test_permanent_failures_wait_for_a_change(book, monkeypatch):
     plans, hub, helpers = book
     now = [1_000_000.0]
-    monkeypatch.setattr("ollamapower.hub.plans.time.time", lambda: now[0])
+    monkeypatch.setattr("ultraollama.power.hub.plans.time.time", lambda: now[0])
     plans.decide("big:70b", run(10.0), [run(20.0, helpers=helpers)])
     plans.fail("big:70b", "llama-server exited with code 1: unknown model architecture", kind="permanent")
     rec = plans.record("big:70b")
@@ -331,7 +331,7 @@ def test_permanent_failures_wait_for_a_change(book, monkeypatch):
 def test_old_degraded_records_still_cool_down(book, monkeypatch):
     plans, hub, helpers = book
     now = [1_000_000.0]
-    monkeypatch.setattr("ollamapower.hub.plans.time.time", lambda: now[0])
+    monkeypatch.setattr("ultraollama.power.hub.plans.time.time", lambda: now[0])
     plans.decide("big:70b", run(10.0), [run(20.0, helpers=helpers)])
     hub.state.data["plans"]["big:70b"]["degraded"] = {"reason": "x", "at": now[0], "until": now[0] + 60}
     assert plans.route("big:70b") is None
@@ -357,14 +357,14 @@ def test_old_degraded_records_still_cool_down(book, monkeypatch):
     ],
 )
 def test_llama_server_exits_are_classified(code, output, kind):
-    from ollamapower.hub.engines.split import exit_kind
+    from ultraollama.power.hub.engines.split import exit_kind
 
     assert exit_kind(code, output) == kind
 
 
 def test_helper_away_is_never_a_failure_and_llamacpp_problems_are_classified():
-    from ollamapower.hub.engines.split import HelperAway, PlanStale, SplitUnavailable
-    from ollamapower.llamacpp.manager import LlamaCppUnavailable
+    from ultraollama.power.hub.engines.split import HelperAway, PlanStale, SplitUnavailable
+    from ultraollama.power.llamacpp.manager import LlamaCppUnavailable
 
     assert HelperAway("x").kind == PlanStale("x").kind == "away"
     assert SplitUnavailable("x").kind == "transient" and SplitUnavailable("x", "permanent").kind == "permanent"
@@ -397,10 +397,10 @@ def test_phase3_plans_still_mean_split(book):
 
 def test_the_facts_and_split_mode_use_one_fits_on_hub_check(book):
     """The facts' verdict (worth benchmarking?) and split mode's start check (Ollama is faster?) must agree."""
-    from ollamapower.hub.planner import GIB, fits_on_hub
-    from ollamapower.llamacpp.binaries import Device as LlamaDevice
-    from ollamapower.llamacpp.binaries import LlamaCpp
-    from ollamapower.ollama.gguf import GGUFInfo
+    from ultraollama.power.hub.planner import GIB, fits_on_hub
+    from ultraollama.power.llamacpp.binaries import Device as LlamaDevice
+    from ultraollama.power.llamacpp.binaries import LlamaCpp
+    from ultraollama.power.ollama.gguf import GGUFInfo
 
     plans, hub, _ = book
     info = GGUFInfo(
@@ -615,7 +615,7 @@ def test_clients_cannot_force_an_engine(cluster, client, secret):
 
 @pytestmark_e2e
 def test_benchmark_refuses_models_split_mode_cannot_run(cluster):
-    from ollamapower.admin.ipc import AdminError
+    from ultraollama.power.admin.ipc import AdminError
 
     with pytest.raises(AdminError, match="could not find|not installed"):
         cluster.admin("models.benchmark", model="small:1b")
@@ -623,7 +623,7 @@ def test_benchmark_refuses_models_split_mode_cannot_run(cluster):
 
 @pytestmark_e2e
 def test_models_list_shows_engine_mode_and_speeds(cluster):
-    from ollamapower.__main__ import render_models
+    from ultraollama.power.__main__ import render_models
 
     c = cluster
     split_speed(c, 30.0)
@@ -638,8 +638,8 @@ def test_models_list_shows_engine_mode_and_speeds(cluster):
 
 @pytestmark_e2e
 def test_benchmark_waits_for_a_busy_split_session(cluster, monkeypatch):
-    from ollamapower.admin.ipc import AdminError
-    from ollamapower.hub import benchmark as bench_mod
+    from ultraollama.power.admin.ipc import AdminError
+    from ultraollama.power.hub import benchmark as bench_mod
 
     c = cluster
     monkeypatch.setattr(bench_mod, "IDLE_WAIT", 0.3)
@@ -673,7 +673,7 @@ def test_manual_benchmark_runs_after_automatic_ones_gave_up(cluster):
 
 @pytestmark_e2e
 def test_benchmark_report_for_the_docs(cluster):
-    from ollamapower.__main__ import benchmark_markdown
+    from ultraollama.power.__main__ import benchmark_markdown
 
     c = cluster
     split_speed(c, 30.0)
@@ -688,7 +688,7 @@ def test_benchmark_report_for_the_docs(cluster):
 
 @pytestmark_e2e
 def test_a_model_too_big_for_this_pc_goes_to_split_without_a_benchmark(cluster, client, monkeypatch):
-    from ollamapower.hub.planner import Device
+    from ultraollama.power.hub.planner import Device
 
     c = cluster
     # A hub with almost no RAM: the tiny model doesn't fit, so Ollama would page it from disk.
@@ -718,7 +718,7 @@ def test_a_variant_that_fails_is_just_not_chosen(cluster, client):
 
 @pytestmark_e2e
 def test_benchmark_refuses_a_model_that_fits_before_running_ollama(tmp_path, fake_ollama, make_config):
-    from ollamapower.admin.ipc import AdminError
+    from ultraollama.power.admin.ipc import AdminError
 
     c, close = make_cluster(
         tmp_path, fake_ollama, make_config, hub_devices=["Vulkan0: Big GPU (24576 MiB, 24000 MiB free)"]
@@ -734,7 +734,7 @@ def test_benchmark_refuses_a_model_that_fits_before_running_ollama(tmp_path, fak
 
 @pytestmark_e2e
 def test_a_context_split_mode_cant_run_at_does_not_replace_the_plans(cluster, monkeypatch):
-    from ollamapower.hub import benchmark
+    from ultraollama.power.hub import benchmark
 
     c = cluster
     c.admin("models.pin", model="tiny", engine="split")
@@ -755,7 +755,7 @@ def test_a_context_split_mode_cant_run_at_does_not_replace_the_plans(cluster, mo
 def test_a_model_too_big_for_this_pc_never_goes_to_ollama_unless_pinned(cluster, client, monkeypatch):
     # Ollama loading a model this PC can't hold crawls from disk or dies out of memory - for everyone
     # using it. With no way to split it right now, the client hears why instead.
-    from ollamapower.hub.planner import Device
+    from ultraollama.power.hub.planner import Device
 
     c = cluster
     monkeypatch.setattr(c.hub.split, "hub_ram", lambda free: Device("hub RAM", 1024, device="CPU", ram=True))

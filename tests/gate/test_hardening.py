@@ -10,7 +10,7 @@ import time
 import httpx
 import pytest
 
-from ollamagate.server.policy import EndpointKind, classify_endpoint
+from ultraollama.gate.server.policy import EndpointKind, classify_endpoint
 
 from .test_proxy_stream import bearer, wait_for
 
@@ -209,7 +209,7 @@ def test_classify_endpoint(method, path, expected):
 
 
 def test_rotation_grace_period(gate, client):
-    from ollamagate.server import auth
+    from ultraollama.gate.server import auth
 
     new = auth.new_device_token()
     gate.call(lambda: gate.state.rotate_token(gate.device.id, auth.hash_token(new), "p", grace_seconds=60))
@@ -221,7 +221,7 @@ def test_rotation_grace_period(gate, client):
 
 
 def test_rotation_without_grace_is_immediate(gate, client):
-    from ollamagate.server import auth
+    from ultraollama.gate.server import auth
 
     new = auth.new_device_token()
     gate.call(lambda: gate.state.rotate_token(gate.device.id, auth.hash_token(new), "p"))
@@ -231,10 +231,10 @@ def test_rotation_without_grace_is_immediate(gate, client):
 
 def test_silent_tls_client_is_dropped(fake_ollama, tmp_path, monkeypatch):
     """No ClientHello means no connection_made, so only the handshake timeout bounds it."""
-    from ollamagate.config import Config
-    from ollamagate.server import runner, tls
-    from ollamagate.server.app import create_app
-    from ollamagate.state import State
+    from ultraollama.gate.config import Config
+    from ultraollama.gate.server import runner, tls
+    from ultraollama.gate.server.app import create_app
+    from ultraollama.gate.state import State
 
     from .conftest import ThreadedServer
 

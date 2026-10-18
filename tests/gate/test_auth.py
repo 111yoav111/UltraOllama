@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from ollamagate.server import auth
-from ollamagate.state import DeviceStatus, State
+from ultraollama.gate.server import auth
+from ultraollama.gate.state import DeviceStatus, State
 
 
 def test_token_format_and_entropy():

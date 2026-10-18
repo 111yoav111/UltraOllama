@@ -9,8 +9,8 @@ import sys
 
 import pytest
 
-from ollamapower.ollama.blobs import ModelUnavailable, locate, parse_name, parse_parameters, read_manifest
-from ollamapower.ollama.gguf import GGUFError, read_gguf
+from ultraollama.power.ollama.blobs import ModelUnavailable, locate, parse_name, parse_parameters, read_manifest
+from ultraollama.power.ollama.gguf import GGUFError, read_gguf
 
 from .tiny_gguf import vocab, write_tiny_llama
 
@@ -222,8 +222,8 @@ def test_hostile_context_length_is_refused(tmp_path):
 
 
 def test_architecture_list_follows_the_pin():
-    from ollamapower.llamacpp.archs import BUILD
-    from ollamapower.llamacpp.install import Pins
+    from ultraollama.power.llamacpp.archs import BUILD
+    from ultraollama.power.llamacpp.install import Pins
 
     assert BUILD == Pins.load().build, "llama.cpp pin moved: re-check llamacpp/archs.py against llama-arch.cpp"
 
@@ -286,7 +286,7 @@ def test_kv_cache_of_mla_models_is_the_compressed_latent(tmp_path):
 
 
 def test_sliding_window_layers_cache_only_the_window(tmp_path):
-    from ollamapower.ollama.gguf import UBATCH
+    from ultraollama.power.ollama.gguf import UBATCH
 
     cells = 1024 + UBATCH  # window + one ubatch, already a multiple of 256
     per_token = 2 * (16 + 16) * 2

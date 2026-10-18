@@ -14,12 +14,12 @@ from typing import Any
 
 import pytest
 
-from ollamapower.agent.client import AgentClient
-from ollamapower.agent.config import AgentConfig
-from ollamapower.agent.lending import Decision
-from ollamapower.agent.rpc_manager import RpcRefused
-from ollamapower.aio import wait_for
-from ollamapower.core.tunnel import TunnelIdentity
+from ultraollama.power.agent.client import AgentClient
+from ultraollama.power.agent.config import AgentConfig
+from ultraollama.power.agent.lending import Decision
+from ultraollama.power.agent.rpc_manager import RpcRefused
+from ultraollama.power.aio import wait_for
+from ultraollama.power.core.tunnel import TunnelIdentity
 
 HUB_CERT = TunnelIdentity.generate("hub").cert_pem
 
@@ -173,9 +173,9 @@ TELEMETRY = [{"index": 0, "name": "NVIDIA GeForce RTX 3060", "vendor": "nvidia",
 
 
 def manager(tmp_path, devices, gpus=TELEMETRY, ram_mib=6000, monkeypatch=None):
-    from ollamapower.agent import rpc_manager
-    from ollamapower.agent.rpc_manager import RpcManager
-    from ollamapower.llamacpp.binaries import Device
+    from ultraollama.power.agent import rpc_manager
+    from ultraollama.power.agent.rpc_manager import RpcManager
+    from ultraollama.power.llamacpp.binaries import Device
 
     rpc = RpcManager(AgentConfig(config_dir=tmp_path), lambda text: None)
     rpc.binaries = types.SimpleNamespace(probe=lambda: None, devices=[Device(*d) for d in devices])
@@ -186,7 +186,7 @@ def manager(tmp_path, devices, gpus=TELEMETRY, ram_mib=6000, monkeypatch=None):
 
 
 async def test_the_gpu_allow_list_uses_the_owners_gpu_numbers(tmp_path, monkeypatch):
-    from ollamapower.agent.config import LendingRules
+    from ultraollama.power.agent.config import LendingRules
 
     rpc = manager(tmp_path, [IGPU, DGPU], monkeypatch=monkeypatch)
     # "GPU 0" in the agent's views is the RTX 3060, even though llama.cpp calls it device 1.
@@ -196,14 +196,14 @@ async def test_the_gpu_allow_list_uses_the_owners_gpu_numbers(tmp_path, monkeypa
 
 
 async def test_a_dedicated_gpu_wins_over_an_integrated_one_with_more_shared_memory(tmp_path, monkeypatch):
-    from ollamapower.agent.config import LendingRules
+    from ultraollama.power.agent.config import LendingRules
 
     rpc = manager(tmp_path, [IGPU, DGPU], monkeypatch=monkeypatch)
     assert await rpc._choose("", LendingRules()) == ("Vulkan1", 11000, 12288)
 
 
 async def test_an_integrated_gpu_lends_no_more_than_the_ram_cpu_lending_would(tmp_path, monkeypatch):
-    from ollamapower.agent.config import LendingRules
+    from ultraollama.power.agent.config import LendingRules
 
     rpc = manager(tmp_path, [IGPU], gpus=[], ram_mib=6000, monkeypatch=monkeypatch)
     assert await rpc._choose("", LendingRules()) == ("Vulkan0", 6000, 32768)
@@ -305,7 +305,7 @@ async def test_rpc_stop_right_after_a_tunnel_test_start_stops_it(agent):
 def test_rpc_server_uses_the_cores_and_stays_on_loopback(monkeypatch):
     import psutil
 
-    from ollamapower.agent import rpc_manager
+    from ultraollama.power.agent import rpc_manager
 
     monkeypatch.setattr(psutil, "cpu_count", lambda logical=True: 8)
     args = rpc_manager.server_args("rpc-server", "CPU", cache=True)

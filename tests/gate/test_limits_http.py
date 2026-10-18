@@ -6,9 +6,9 @@ import time
 
 from typer.testing import CliRunner
 
-from ollamagate.__main__ import cli
-from ollamagate.admin.service import Admin
-from ollamagate.state import DeviceLimits
+from ultraollama.gate.__main__ import cli
+from ultraollama.gate.admin.service import Admin
+from ultraollama.gate.state import DeviceLimits
 
 from .test_admin import admin_gate  # noqa: F401 - fixture
 from .test_proxy_stream import bearer, wait_for
@@ -145,7 +145,7 @@ def test_auto_ban_through_trusted_proxy(gate_factory, client):
 
 
 def test_failed_pairing_attempts_count_towards_bans(gate_factory, client):
-    from ollamagate.server import pairing
+    from ultraollama.gate.server import pairing
 
     gate = gate_factory(**{"network__trusted_proxies": ["127.0.0.1/32"], "bans__failures": 3})
     gate.call(lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=10))
@@ -180,7 +180,7 @@ def test_devices_limits_cli(admin_gate, client):  # noqa: F811
 
 
 def test_new_devices_get_config_default_limits(gate_factory, client):
-    from ollamagate.server import pairing
+    from ultraollama.gate.server import pairing
 
     gate = gate_factory(**{"limits__tokens_per_day": 1234, "limits__priority": "low"})
     s = gate.call(lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5))
@@ -300,7 +300,7 @@ def test_queue_timeout_returns_503(gate_factory, client):
 def test_cloudflare_mode_requires_trusted_proxies():
     import pytest
 
-    from ollamagate.config import Config, ConfigError
+    from ultraollama.gate.config import Config, ConfigError
 
     cfg = Config()
     cfg.network.mode = "cloudflare"

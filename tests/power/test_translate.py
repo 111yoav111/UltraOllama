@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from ollamapower.hub.engines.translate import (
+from ultraollama.power.hub.engines.translate import (
     OllamaStream,
     UnsupportedRequest,
     apply_model_defaults,
@@ -16,7 +16,7 @@ from ollamapower.hub.engines.translate import (
     generate_request,
     is_load_request,
 )
-from ollamapower.ollama.blobs import ModelDefaults
+from ultraollama.power.ollama.blobs import ModelDefaults
 
 
 def sse(*events: dict) -> bytes:

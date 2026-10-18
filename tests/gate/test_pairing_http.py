@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from ollamagate.server import pairing
+from ultraollama.gate.server import pairing
 
 from .test_proxy_stream import bearer, wait_for
 

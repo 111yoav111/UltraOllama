@@ -7,7 +7,7 @@ import warnings
 
 import httpx
 
-from ollamagate.server import tls
+from ultraollama.gate.server import tls
 
 from .conftest import ThreadedServer
 from .fake_ollama import make_fake_ollama
@@ -71,8 +71,8 @@ def test_server_context_enforces_tls12_minimum(tmp_path):
 def test_self_signed_cert_covers_public_url_host(tmp_path):
     from cryptography import x509
 
-    from ollamagate.config import Config
-    from ollamagate.server.runner import prepare_tls
+    from ultraollama.gate.config import Config
+    from ultraollama.gate.server.runner import prepare_tls
 
     cfg = Config()
     cfg.config_dir = tmp_path

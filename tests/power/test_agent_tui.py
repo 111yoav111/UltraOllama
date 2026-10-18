@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from textual.widgets import Checkbox, Input
 
-from ollamapower.agent.pinning import fingerprint_lines
-from ollamapower.agent.rpc_manager import RpcSession
-from ollamapower.agent.tui.app import AgentTUI, RulesScreen
-from ollamapower.core.encrypt_layer import public_key_fingerprint
-from ollamapower.tui.widgets import ConfirmScreen
+from ultraollama.power.agent.pinning import fingerprint_lines
+from ultraollama.power.agent.rpc_manager import RpcSession
+from ultraollama.power.agent.tui.app import AgentTUI, RulesScreen
+from ultraollama.power.core.encrypt_layer import public_key_fingerprint
+from ultraollama.power.tui.widgets import ConfirmScreen
 
 from .test_control import Setup, hub_key, until  # noqa: F401 - fixture
 from .test_hub_tui import plain, shot, wait
@@ -125,8 +125,8 @@ async def test_failing_save_is_a_toast_not_a_crash(tmp_path, hub_key, monkeypatc
 async def test_agent_admin_turns_oserror_into_admin_error(tmp_path, hub_key, monkeypatch):  # noqa: F811
     import pytest
 
-    from ollamapower.admin.ipc import AdminError
-    from ollamapower.agent.service import AgentAdmin
+    from ultraollama.power.admin.ipc import AdminError
+    from ultraollama.power.agent.service import AgentAdmin
 
     s = Setup(tmp_path, hub_key)
     await s.start()
@@ -147,7 +147,7 @@ async def test_a_crashed_tui_leaves_the_agent_running_headless(monkeypatch, caps
     from collections import deque
     from types import SimpleNamespace
 
-    from ollamapower.agent import cli as agent_cli
+    from ultraollama.power.agent import cli as agent_cli
 
     async def crash(self):
         raise RuntimeError("drawing bug")

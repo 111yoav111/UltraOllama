@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from ollamapower import files
-from ollamapower.core.auth import TOKEN_ENV
+from ultraollama.power import files
+from ultraollama.power.core.auth import TOKEN_ENV
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
 

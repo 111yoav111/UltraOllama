@@ -55,7 +55,7 @@ def register_app_routes(
     client_ip: Callable[[Request], str | None],
 ) -> None:
     assets = {
-        path: (resources.files("ollamagate.web").joinpath(name).read_bytes(), ctype)
+        path: (resources.files("ultraollama.gate.web").joinpath(name).read_bytes(), ctype)
         for path, (name, ctype) in _ASSETS.items()
     }
 

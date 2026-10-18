@@ -13,12 +13,12 @@ import time
 import psutil
 import pytest
 
-from ollamapower import childproc
+from ultraollama.power import childproc
 
 PARENT = textwrap.dedent(
     """
     import asyncio, sys
-    from ollamapower.childproc import spawn
+    from ultraollama.power.childproc import spawn
 
     async def main():
         child = await spawn(sys.executable, "-c", "import time; time.sleep(60)")

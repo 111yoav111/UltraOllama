@@ -7,10 +7,10 @@ from importlib import resources
 
 import pytest
 
-from ollamagate.admin.service import Admin
-from ollamagate.config import Config
-from ollamagate.state import State
-from ollamagate.tui.app import GateTUI
+from ultraollama.gate.admin.service import Admin
+from ultraollama.gate.config import Config
+from ultraollama.gate.state import State
+from ultraollama.gate.tui.app import GateTUI
 
 
 def make_admin() -> Admin:
@@ -20,7 +20,7 @@ def make_admin() -> Admin:
 
 
 def _web(name: str) -> str:
-    return resources.files("ollamagate.web").joinpath(name).read_text(encoding="utf-8")
+    return resources.files("ultraollama.gate.web").joinpath(name).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("name", ["app.html", "pair.html"])

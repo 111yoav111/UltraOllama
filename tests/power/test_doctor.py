@@ -5,9 +5,9 @@ import sys
 
 import pytest
 
-from ollamapower import doctor
-from ollamapower.core.auth import new_token
-from ollamapower.files import write_token
+from ultraollama.power import doctor
+from ultraollama.power.core.auth import new_token
+from ultraollama.power.files import write_token
 
 from .conftest import free_port
 
@@ -202,7 +202,7 @@ def test_extended_permission_checks(make_config):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="fake llama.cpp programs are POSIX scripts")
 def test_llamacpp_check(make_config, tmp_path):
-    from ollamapower.llamacpp.install import Pins
+    from ultraollama.power.llamacpp.install import Pins
 
     from .fake_llamacpp import install_fakes
 

@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from ollamagate.__main__ import cli
-from ollamagate.admin import ipc
-from ollamagate.admin.service import Admin
-from ollamagate.state import DeviceStatus
+from ultraollama.gate.__main__ import cli
+from ultraollama.gate.admin import ipc
+from ultraollama.gate.admin.service import Admin
+from ultraollama.gate.state import DeviceStatus
 
 from .test_proxy_stream import bearer
 

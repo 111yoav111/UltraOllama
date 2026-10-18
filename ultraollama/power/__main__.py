@@ -111,7 +111,7 @@ def init(
     if target.exists():
         typer.echo("  config.toml: kept")
     else:
-        example = resources.files("ollamapower").joinpath("config.example.toml").read_bytes()
+        example = resources.files("ultraollama.power").joinpath("config.example.toml").read_bytes()
         write_private(target, example)
         typer.echo("  config.toml: created from the example")
 

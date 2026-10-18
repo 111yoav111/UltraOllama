@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from ollamagate.config import ConfigError, load_config
+from ultraollama.gate.config import ConfigError, load_config
 
 
 def write(tmp_path, text: str):

@@ -53,7 +53,7 @@ class Pins:
 
     @classmethod
     def load(cls) -> Pins:
-        data = json.loads(resources.files("ollamapower.llamacpp").joinpath("pins.json").read_text())
+        data = json.loads(resources.files("ultraollama.power.llamacpp").joinpath("pins.json").read_text())
         return cls(tag=data["tag"], build=int(data["build"]), archives=data["archives"])
 
     def expect(self, name: str) -> dict[str, Any]:

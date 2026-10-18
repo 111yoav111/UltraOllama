@@ -11,11 +11,11 @@ import httpx
 import pytest
 import uvicorn
 
-from ollamapower.config import Config
-from ollamapower.eventlog import EventLog
-from ollamapower.hub.frontdoor.app import create_app
-from ollamapower.hub.frontdoor.server import build_server
-from ollamapower.hub.runtime import Hub
+from ultraollama.power.config import Config
+from ultraollama.power.eventlog import EventLog
+from ultraollama.power.hub.frontdoor.app import create_app
+from ultraollama.power.hub.frontdoor.server import build_server
+from ultraollama.power.hub.runtime import Hub
 
 from .fake_ollama import Recorder, make_fake_ollama
 

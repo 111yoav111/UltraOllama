@@ -9,8 +9,8 @@ import types
 import pytest
 import typer
 
-from ollamapower import setup as s
-from ollamapower.cli_common import apply_setup_plan
+from ultraollama.power import setup as s
+from ultraollama.power.cli_common import apply_setup_plan
 
 LAN = "192.168.1.0/24"
 
@@ -194,11 +194,11 @@ def test_uninstall_refuses_a_record_it_didnt_write(record):
 
 @pytest.fixture
 def user(monkeypatch):
-    monkeypatch.setattr("ollamapower.cli_common.running_as_admin", lambda: False)
+    monkeypatch.setattr("ultraollama.power.cli_common.running_as_admin", lambda: False)
 
 
 def test_apply_refuses_root(tmp_path, monkeypatch):
-    monkeypatch.setattr("ollamapower.cli_common.running_as_admin", lambda: True)
+    monkeypatch.setattr("ultraollama.power.cli_common.running_as_admin", lambda: True)
     plan = s.Plan(steps=s.firewall_steps("ufw", [(LAN, 9001)]), firewall="ufw")
     with pytest.raises(typer.Exit):
         apply_setup_plan(plan, yes=True, print_only=False, adding=True, record_dir=tmp_path, record_name=s.AGENT_RECORD)

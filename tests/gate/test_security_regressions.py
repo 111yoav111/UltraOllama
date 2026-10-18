@@ -11,20 +11,20 @@ import sys
 import pytest
 from cryptography import x509
 
-from ollamagate.admin import ipc
-from ollamagate.admin.ipc import AdminError
-from ollamagate.admin.service import Admin
-from ollamagate.config import Config
-from ollamagate.server import tls
-from ollamagate.server.policy import EndpointKind, apply_body_policy, classify_endpoint
-from ollamagate.state import DeviceLimits, State
+from ultraollama.gate.admin import ipc
+from ultraollama.gate.admin.ipc import AdminError
+from ultraollama.gate.admin.service import Admin
+from ultraollama.gate.config import Config
+from ultraollama.gate.server import tls
+from ultraollama.gate.server.policy import EndpointKind, apply_body_policy, classify_endpoint
+from ultraollama.gate.state import DeviceLimits, State
 
 
 def test_model_path_check_has_no_catastrophic_backtracking():
     # The old single regex took seconds at 20 characters and grew exponentially.
     # Run in a subprocess so a regression fails within the timeout instead of hanging CI.
     code = (
-        "from ollamagate.server.policy import classify_endpoint\n"
+        "from ultraollama.gate.server.policy import classify_endpoint\n"
         "for p in ('/v1/models/' + 'a' * 240 + '!', '/v1/models/' + 'a/' * 7 + 'a' * 200 + '!'):\n"
         "    assert classify_endpoint('GET', p) is None\n"
     )

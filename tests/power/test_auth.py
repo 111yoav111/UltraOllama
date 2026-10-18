@@ -10,10 +10,10 @@ import asyncio
 
 import pytest
 
-from ollamapower.core import auth
-from ollamapower.core.encrypt_layer import SessionCrypto, generate_rsa_keypair, receive_token, send_token
-from ollamapower.core.network_io import net_send_hello, net_send_welcome, read_one_packet
-from ollamapower.core.packets import PACKET_FLAGS, ControlPacket
+from ultraollama.power.core import auth
+from ultraollama.power.core.encrypt_layer import SessionCrypto, generate_rsa_keypair, receive_token, send_token
+from ultraollama.power.core.network_io import net_send_hello, net_send_welcome, read_one_packet
+from ultraollama.power.core.packets import PACKET_FLAGS, ControlPacket
 
 TOKEN = auth.new_token()
 

@@ -8,12 +8,12 @@ import httpx
 import pytest
 from starlette.requests import Request
 
-from ollamagate.server import runner
-from ollamagate.server.body import BodyTooLarge, read_body_limited
-from ollamagate.server.netutil import is_trusted, parse_networks, resolve_client_ip
-from ollamagate.server.proxy import ProxyStreamResponse
-from ollamagate.server.queue import PriorityGate, Ticket
-from ollamagate.state import ActiveStream
+from ultraollama.gate.server import runner
+from ultraollama.gate.server.body import BodyTooLarge, read_body_limited
+from ultraollama.gate.server.netutil import is_trusted, parse_networks, resolve_client_ip
+from ultraollama.gate.server.proxy import ProxyStreamResponse
+from ultraollama.gate.server.queue import PriorityGate, Ticket
+from ultraollama.gate.state import ActiveStream
 
 
 def test_release_skips_waiter_cancelled_but_not_yet_resumed():
@@ -105,16 +105,16 @@ def test_fd_limit_falls_back_when_hard_limit_is_unusable(monkeypatch):
 def test_websocket_upgrades_are_disabled(make_config):
     # An upgrade would detach the connection from GuardedH11Protocol and leak
     # its per-IP connection count.
-    from ollamagate.server.app import create_app
-    from ollamagate.server.runner import build_uvicorn_config
-    from ollamagate.state import State
+    from ultraollama.gate.server.app import create_app
+    from ultraollama.gate.server.runner import build_uvicorn_config
+    from ultraollama.gate.state import State
 
     cfg = make_config("http://127.0.0.1:9")
     assert build_uvicorn_config(cfg, create_app(cfg, State()), None).ws == "none"
 
 
 def test_new_ip_alerts_group_ipv6_by_64():
-    from ollamagate.state import DeviceLimits, State
+    from ultraollama.gate.state import DeviceLimits, State
 
     state = State()
     device = state.add_device(

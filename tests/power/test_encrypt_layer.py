@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from ollamapower.core import encrypt_layer as e
+from ultraollama.power.core import encrypt_layer as e
 
 KEY = b"k" * e.AES_KEY_SIZE
 
@@ -94,7 +94,7 @@ def test_frames_from_another_session_are_rejected():
 
 async def test_concurrent_writers_keep_counter_order():
     """Encryption happens under the lock, so racing writers still produce in-order frames."""
-    from ollamapower.core.network_io import send_packet
+    from ultraollama.power.core.network_io import send_packet
 
     hub, node = _pair()
     reader = asyncio.StreamReader()

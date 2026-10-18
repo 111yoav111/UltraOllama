@@ -6,10 +6,10 @@ import asyncio
 
 import pytest
 
-from ollamapower.core import protocol as p
-from ollamapower.core.channel import Channel
-from ollamapower.core.encrypt_layer import SessionCrypto
-from ollamapower.core.packets import parse_packet
+from ultraollama.power.core import protocol as p
+from ultraollama.power.core.channel import Channel
+from ultraollama.power.core.encrypt_layer import SessionCrypto
+from ultraollama.power.core.packets import parse_packet
 
 NODE_ID = "a1b2c3d4-e5f6"
 
@@ -107,7 +107,7 @@ def test_version_compatibility():
 
 
 def test_non_message_packet_is_refused():
-    from ollamapower.core.packets import build_task_packet
+    from ultraollama.power.core.packets import build_task_packet
 
     with pytest.raises(p.ProtocolError):
         p.decode(parse_packet(build_task_packet({"type": "rpc_stop", "session_id": "session-1"})), "hub")
@@ -150,7 +150,7 @@ async def test_channel_round_trip_and_eof():
 
 
 async def test_pre_auth_frame_limit():
-    from ollamapower.core.encrypt_layer import CryptoError
+    from ultraollama.power.core.encrypt_layer import CryptoError
 
     key = b"k" * 32
     reader = asyncio.StreamReader()
@@ -165,7 +165,7 @@ async def test_pre_auth_frame_limit():
 async def test_bomb_message_before_auth_is_refused_by_the_channel():
     import zstandard as zstd
 
-    from ollamapower.core.packets import PACKET_FLAGS, PayloadKind, TaskPacket
+    from ultraollama.power.core.packets import PACKET_FLAGS, PayloadKind, TaskPacket
 
     key = b"k" * 32
     pkt = TaskPacket.from_payload({}, PACKET_FLAGS.message, kind=PayloadKind.message)

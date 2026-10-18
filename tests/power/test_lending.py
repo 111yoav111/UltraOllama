@@ -10,9 +10,9 @@ import threading
 import httpx
 import pytest
 
-from ollamapower.agent.config import LendingRules
-from ollamapower.agent.lending import LendingGuard, in_schedule
-from ollamapower.config import ConfigError
+from ultraollama.power.agent.config import LendingRules
+from ultraollama.power.agent.lending import LendingGuard, in_schedule
+from ultraollama.power.config import ConfigError
 
 from .conftest import wait_for
 from .test_split import chat, make_cluster
@@ -194,7 +194,7 @@ def test_hub_pause_drains_too(cluster):
 
 @e2e
 def test_an_answer_longer_than_the_drain_ends_saying_why(cluster, monkeypatch):
-    monkeypatch.setattr("ollamapower.hub.engines.split.DRAIN_TIMEOUT", 1.0)
+    monkeypatch.setattr("ultraollama.power.hub.engines.split.DRAIN_TIMEOUT", 1.0)
     c = cluster
     c.admin("models.pin", model="tiny", engine="split")
     with httpx.Client(timeout=60, trust_env=False) as cl:
@@ -219,7 +219,7 @@ def test_an_answer_longer_than_the_drain_ends_saying_why(cluster, monkeypatch):
 
 @e2e
 def test_agent_status_shows_why_it_is_not_lending(cluster):
-    from ollamapower.agent.service import agent_snapshot
+    from ultraollama.power.agent.service import agent_snapshot
 
     c = cluster
     c.agent.telemetry.util = 99

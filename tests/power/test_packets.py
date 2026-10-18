@@ -8,7 +8,7 @@ import msgpack
 import pytest
 import zstandard as zstd
 
-from ollamapower.core import packets as p
+from ultraollama.power.core import packets as p
 
 
 def test_task_request_round_trip():
@@ -147,7 +147,7 @@ async def test_plaintext_path_accepts_only_control_packets():
     """Before the token is checked, a peer must not be able to make us buffer a payload."""
     import asyncio
 
-    from ollamapower.core.network_io import read_one_packet
+    from ultraollama.power.core.network_io import read_one_packet
 
     reader = asyncio.StreamReader()
     reader.feed_data(p.build_hello() + p.build_task_packet({"x": 1}))

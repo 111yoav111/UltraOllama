@@ -10,12 +10,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ollamagate import doctor, geoip, network, service
-from ollamagate.bans import BanList
-from ollamagate.config import Config, ConfigError, GeoIPConfig, load_config
-from ollamagate.ollama_status import probe
-from ollamagate.state import State
-from ollamagate.textsafe import safe_text
+from ultraollama.gate import doctor, geoip, network, service
+from ultraollama.gate.bans import BanList
+from ultraollama.gate.config import Config, ConfigError, GeoIPConfig, load_config
+from ultraollama.gate.ollama_status import probe
+from ultraollama.gate.state import State
+from ultraollama.gate.textsafe import safe_text
 
 # ----- config ------------------------------------------------------------------------------
 
@@ -137,7 +137,7 @@ def test_control_characters_in_config_dir_are_refused(tmp_path, monkeypatch):
 def test_service_install_reports_bad_paths_cleanly(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
-    from ollamagate.__main__ import cli
+    from ultraollama.gate.__main__ import cli
 
     monkeypatch.setattr(service, "running_as_admin", lambda: False)
     monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path / "x\ny"))
@@ -190,8 +190,8 @@ def test_ollama_status_tolerates_odd_ps_output():
 
 
 def test_log_content_still_loads_but_doctor_flags_it():
-    from ollamagate.config import Config
-    from ollamagate.doctor import check_config
+    from ultraollama.gate.config import Config
+    from ultraollama.gate.doctor import check_config
 
     cfg = Config()
     cfg.logging.log_content = True
@@ -200,7 +200,7 @@ def test_log_content_still_loads_but_doctor_flags_it():
 
 
 def test_failing_audit_listener_is_logged_not_swallowed(caplog):
-    from ollamagate.state import State
+    from ultraollama.gate.state import State
 
     state = State()
 
@@ -214,7 +214,7 @@ def test_failing_audit_listener_is_logged_not_swallowed(caplog):
 
 
 def test_uninstall_plan_tolerates_an_odd_config_dir(monkeypatch):
-    from ollamagate import service
+    from ultraollama.gate import service
 
     monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", "/tmp/bad\ndir")
     with pytest.raises(ValueError):
@@ -223,7 +223,7 @@ def test_uninstall_plan_tolerates_an_odd_config_dir(monkeypatch):
 
 
 def test_unencodable_service_file_is_refused_before_creating_dirs(tmp_path):
-    from ollamagate import service
+    from ultraollama.gate import service
 
     target = tmp_path / "new" / "x.service"
     p = service.ServicePlan(path=target, content="ExecStart=/tmp/\udcff\n", activate=[], deactivate=[])

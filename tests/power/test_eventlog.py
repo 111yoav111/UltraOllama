@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import threading
 
-from ollamapower.eventlog import EventLog, follow_entries, read_entries
+from ultraollama.power.eventlog import EventLog, follow_entries, read_entries
 
 from .conftest import wait_for
 

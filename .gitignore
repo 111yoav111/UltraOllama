@@ -44,3 +44,16 @@ run/
 *.pfx
 *.mmdb
 *.log
+
+# OllamaPower's runtime state, helper files and logs
+agent.toml
+known_hub
+state.json
+state.json.bak
+logs/
+*.jsonl
+
+# Models and llama.cpp binaries
+*.gguf
+llama.cpp/
+bin/

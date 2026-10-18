@@ -12,15 +12,15 @@ from typing import Any
 
 import pytest
 
-from ollamapower.agent import client as agent_client
-from ollamapower.agent.client import AgentClient, AgentStopped
-from ollamapower.agent.config import AgentConfig
-from ollamapower.agent.pinning import fingerprint_lines, format_fingerprint
-from ollamapower.config import Config
-from ollamapower.core import protocol
-from ollamapower.core.auth import new_token
-from ollamapower.core.channel import Channel
-from ollamapower.core.encrypt_layer import (
+from ultraollama.power.agent import client as agent_client
+from ultraollama.power.agent.client import AgentClient, AgentStopped
+from ultraollama.power.agent.config import AgentConfig
+from ultraollama.power.agent.pinning import fingerprint_lines, format_fingerprint
+from ultraollama.power.config import Config
+from ultraollama.power.core import protocol
+from ultraollama.power.core.auth import new_token
+from ultraollama.power.core.channel import Channel
+from ultraollama.power.core.encrypt_layer import (
     SessionCrypto,
     frame_bytes,
     generate_rsa_keypair,
@@ -30,9 +30,9 @@ from ollamapower.core.encrypt_layer import (
     rsa_key_from_pem,
     rsa_public_key_to_pem,
 )
-from ollamapower.hub.nodes import GIB, NodeRegistry, sanitize
-from ollamapower.hub.runtime import Hub
-from ollamapower.state import StateStore
+from ultraollama.power.hub.nodes import GIB, NodeRegistry, sanitize
+from ultraollama.power.hub.runtime import Hub
+from ultraollama.power.state import StateStore
 
 TOKEN = new_token()
 
@@ -373,7 +373,7 @@ async def test_big_frame_before_auth_is_refused(setup):
 async def test_bomb_hello_is_refused_quickly_and_counted(setup):
     import zstandard as zstd
 
-    from ollamapower.core.packets import PACKET_FLAGS, PayloadKind, TaskPacket
+    from ultraollama.power.core.packets import PACKET_FLAGS, PayloadKind, TaskPacket
 
     pkt = TaskPacket.from_payload({}, PACKET_FLAGS.message, kind=PayloadKind.message)
     pkt.raw_payload = zstd.ZstdCompressor(level=19).compress(b"\xdd" + (10**7).to_bytes(4, "big") + b"\x80" * 10**7)
@@ -660,7 +660,7 @@ async def test_saving_rules_keeps_one_off_overrides_out_of_agent_toml(setup):
     await agent.update_rules(max_vram_gb=4.0)
     text = agent.config.path.read_text()
     assert "max_vram_gb = 4.0" in text and "temp" not in text and "abab" not in text
-    from ollamapower.agent.config import AgentConfig, load_agent_config, save_agent_config
+    from ultraollama.power.agent.config import AgentConfig, load_agent_config, save_agent_config
 
     cfg = AgentConfig(config_dir=setup.tmp / "toml")
     cfg.agent.name = 'line\nbreak "quoted"'
@@ -750,7 +750,7 @@ async def test_a_successful_login_clears_abandoned_handshakes(tmp_path, hub_key)
 
 
 def test_success_forgets_failures_but_not_bans():
-    from ollamapower.hub.bans import BanList
+    from ultraollama.power.hub.bans import BanList
 
     bans = BanList(failures=2, window=60, ban_seconds=10, max_seconds=100)
     bans.fail("10.0.0.1", now=0)
@@ -764,7 +764,7 @@ def test_success_forgets_failures_but_not_bans():
 
 
 def test_active_bans_survive_a_full_table():
-    from ollamapower.hub.bans import BanList
+    from ultraollama.power.hub.bans import BanList
 
     bans = BanList(failures=1, window=60, ban_seconds=600, max_seconds=600)
     bans.MAX_TRACKED = 10
@@ -778,7 +778,7 @@ def test_active_bans_survive_a_full_table():
 def test_control_socket_is_dual_stack():
     if not socket.has_dualstack_ipv6():
         pytest.skip("no dual-stack sockets here")
-    from ollamapower.__main__ import _control_socket
+    from ultraollama.power.__main__ import _control_socket
 
     sock = _control_socket("0.0.0.0", 0)
     port = sock.getsockname()[1]
@@ -791,7 +791,7 @@ def test_control_socket_is_dual_stack():
 
 
 async def test_reconnect_fails_what_waited_on_the_old_connection(setup):
-    from ollamapower.hub.engines.split import SplitUnavailable
+    from ultraollama.power.hub.engines.split import SplitUnavailable
 
     first = await _raw_connect(setup.hub.control.port)
     await first.send("hello", **_hello())
@@ -811,7 +811,7 @@ async def test_reconnect_fails_what_waited_on_the_old_connection(setup):
 
 
 def test_ipv4_helpers_on_the_dual_stack_listener_get_their_plain_address():
-    from ollamapower.hub.control_server import plain_ip
+    from ultraollama.power.hub.control_server import plain_ip
 
     assert plain_ip("::ffff:192.168.1.36") == "192.168.1.36"
     assert plain_ip("192.168.1.36") == "192.168.1.36"

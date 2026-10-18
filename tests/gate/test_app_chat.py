@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from ollamagate.server import auth, pairing
+from ultraollama.gate.server import auth, pairing
 
 COOKIE = auth.SESSION_COOKIE  # "__Host-og_session"
 
@@ -109,7 +109,7 @@ def test_stale_cookie_failures_do_not_ban(gate_factory):
 
 
 def test_lockdown_closes_app(gate):
-    from ollamagate.admin.service import Admin
+    from ultraollama.gate.admin.service import Admin
 
     browser, _, _ = pair_browser(gate)
     gate.call(lambda: Admin(gate.state, gate.app.state.config, None).set_lockdown(True))

@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from ollamagate.server import auth, pairing
-from ollamagate.state import State, WindowState
+from ultraollama.gate.server import auth, pairing
+from ultraollama.gate.state import State, WindowState
 
 BASE = "https://gate.example:8443"
 
@@ -179,7 +179,7 @@ def test_oversized_secrets_rejected_cheaply():
 
 
 def test_qr_rendering(tmp_path):
-    from ollamagate import qr
+    from ultraollama.gate import qr
 
     text = qr.render_text(BASE + "/pair#t=abc")
     lines = text.splitlines()

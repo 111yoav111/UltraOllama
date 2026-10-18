@@ -3,25 +3,36 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ollamagate"
+name = "ultraollama"
 dynamic = ["version"]
-description = "Secure pairing proxy that exposes a home Ollama server to your own devices"
+description = "Pool the power of all your PCs for Ollama, and use it securely from any of your devices, anywhere"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Yoav" }]
-keywords = ["ollama", "llm", "proxy", "gateway", "pairing", "mtls", "self-hosted", "tailscale"]
+keywords = [
+    "ollama", "llm", "proxy", "gateway", "pairing", "mtls", "self-hosted", "tailscale",
+    "llama.cpp", "rpc", "cluster", "distributed", "gpu",
+]
 dependencies = [
     "fastapi>=0.115,<1",
     "starlette>=0.40,<2",
     "uvicorn>=0.30,<1",
     "httpx>=0.27,<0.29",
+    # httpcore looks for sniffio on every request; without it each lookup is a failed import (~0.35 ms).
+    "sniffio>=1.3,<2",
     "textual>=0.80,<9",
-    "qrcode>=7.4,<9",
     "cryptography>=42,<51",
     "typer>=0.12,<1",
+    # The remote door (gate): QR codes for pairing, the offline GeoIP database.
+    "qrcode>=7.4,<9",
     "maxminddb>=2.6,<4",
+    # The hub and helpers (power): the control-plane wire format and hardware probes.
+    "msgpack>=1.0,<2",
+    "zstandard>=0.22,<1",
+    "psutil>=5.9,<8",
+    "nvidia-ml-py>=12,<14",
 ]
 
 classifiers = [
@@ -31,7 +42,9 @@ classifiers = [
     "Framework :: FastAPI",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: System Administrators",
-    "Operating System :: OS Independent",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
@@ -43,27 +56,52 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/111yoav111/OllamaGate"
-Source = "https://github.com/111yoav111/OllamaGate"
-Issues = "https://github.com/111yoav111/OllamaGate/issues"
-Security = "https://github.com/111yoav111/OllamaGate/security/policy"
+Homepage = "https://github.com/111yoav111/UltraOllama"
+Source = "https://github.com/111yoav111/UltraOllama"
+Issues = "https://github.com/111yoav111/UltraOllama/issues"
+Security = "https://github.com/111yoav111/UltraOllama/security/policy"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
 
 [project.scripts]
-ollamagate = "ollamagate.__main__:main"
+ultraollama = "ultraollama.__main__:main"
+# Aliases, so old muscle memory, scripts and service files keep working.
+ollamagate = "ultraollama.gate.__main__:main"
+ollamapower = "ultraollama.power.__main__:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "ollamagate.__version__" }
+version = { attr = "ultraollama.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["ollamagate*"]
+# ollamagate/ and ollamapower/ are tiny alias packages for `python -m ollamagate|ollamapower`.
+include = ["ultraollama*", "ollamagate", "ollamapower"]
 
 [tool.setuptools.package-data]
-"ollamagate.web" = ["*.html", "*.js", "*.css"]
-"ollamagate.tui" = ["*.tcss"]
+"ultraollama.gate" = ["config.example.toml"]
+"ultraollama.gate.web" = ["*.html", "*.js", "*.css"]
+"ultraollama.gate.tui" = ["*.tcss"]
+"ultraollama.power" = ["config.example.toml", "agent.example.toml"]
+"ultraollama.power.llamacpp" = ["pins.json"]
+"ultraollama.power.hub" = ["catalog.json"]
+"ultraollama.power.tui" = ["*.tcss"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "N"]
+ignore = [
+    "UP035",  # typing.Callable/Awaitable read fine and match OllamaGate
+    "B008",   # typer.Option(...) defaults are the Typer idiom
+    "N818",   # exception names like OllamaGate (NotRunning, StreamKilled)
+    "UP042",  # `str, enum.Enum` like OllamaGate (StrEnum changes str() output)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["ultraollama", "ollamagate", "ollamapower"]

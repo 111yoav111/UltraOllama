@@ -6,12 +6,12 @@ import json
 
 from typer.testing import CliRunner
 
-from ollamagate.__main__ import cli
-from ollamagate.admin.service import Admin
-from ollamagate.config import Config
-from ollamagate.server import pairing
-from ollamagate.state import State
-from ollamagate.uaparse import summarize
+from ultraollama.gate.__main__ import cli
+from ultraollama.gate.admin.service import Admin
+from ultraollama.gate.config import Config
+from ultraollama.gate.server import pairing
+from ultraollama.gate.state import State
+from ultraollama.gate.uaparse import summarize
 
 from .test_admin import admin_gate  # noqa: F401 - fixture
 from .test_proxy_stream import bearer, wait_for
@@ -68,7 +68,7 @@ def test_settings_type_checks():
     admin = Admin(State(), Config(), None)
     import pytest
 
-    from ollamagate.admin.ipc import AdminError
+    from ultraollama.gate.admin.ipc import AdminError
 
     for key, value in [("pairing.ttl_seconds", True), ("pairing.ttl_seconds", "abc"), ("limits.allow_model_management", "maybe")]:
         with pytest.raises(AdminError):
@@ -120,7 +120,7 @@ def test_ua_summaries():
 def test_public_url_validation():
     import pytest
 
-    from ollamagate.config import ConfigError, validate_public_url
+    from ultraollama.gate.config import ConfigError, validate_public_url
 
     validate_public_url("https://pc.tailnet.ts.net:8443")
     validate_public_url("https://gate.example/")
@@ -140,7 +140,7 @@ def test_public_url_validation():
         with pytest.raises(ConfigError):
             validate_public_url(bad)
     admin = Admin(State(), Config(), None)
-    from ollamagate.admin.ipc import AdminError
+    from ultraollama.gate.admin.ipc import AdminError
 
     with pytest.raises(AdminError):
         admin.set_setting("server.public_url", "javascript:alert(1)")
@@ -149,7 +149,7 @@ def test_public_url_validation():
 def test_huge_model_name_is_cheap(gate, client):
     import time as _time
 
-    from ollamagate.server.app import requested_model
+    from ultraollama.gate.server.app import requested_model
 
     body = json.dumps({"model": "a" * 5_000_000}).encode()
     start = _time.perf_counter()
@@ -162,7 +162,7 @@ def test_probe_tolerates_garbage():
 
     import httpx
 
-    from ollamagate.ollama_status import probe
+    from ultraollama.gate.ollama_status import probe
 
     def handler(request):
         if request.url.path == "/api/version":
@@ -180,7 +180,7 @@ def test_probe_tolerates_garbage():
 def test_usage_reads_do_not_create_rows():
     state = State()
     admin = Admin(state, Config(), None)
-    from ollamagate.server import auth
+    from ultraollama.gate.server import auth
 
     token = auth.new_device_token()
     d = state.add_device(name="x", token_hash=auth.hash_token(token), token_prefix="p", paired_via="t")

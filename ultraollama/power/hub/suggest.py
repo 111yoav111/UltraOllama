@@ -128,7 +128,7 @@ def pool_devices(hub: Hub) -> list[Device]:
 
 
 def load_catalog() -> list[dict[str, Any]]:
-    data = json.loads(resources.files("ollamapower.hub").joinpath(CATALOG_FILE).read_text(encoding="utf-8"))
+    data = json.loads(resources.files("ultraollama.power.hub").joinpath(CATALOG_FILE).read_text(encoding="utf-8"))
     return list(data["models"])
 
 

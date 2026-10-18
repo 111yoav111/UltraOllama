@@ -6,8 +6,8 @@ import asyncio
 
 import pytest
 
-from ollamapower.scheduling.request_queue import QueueFull, RequestGate, Ticket
-from ollamapower.scheduling.task_pool import TaskPriority as P
+from ultraollama.power.scheduling.request_queue import QueueFull, RequestGate, Ticket
+from ultraollama.power.scheduling.task_pool import TaskPriority as P
 
 
 async def _queue(gate: RequestGate, prios: list[P], order: list[str]) -> list[tuple[asyncio.Task, Ticket]]:

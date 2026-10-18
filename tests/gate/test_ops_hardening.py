@@ -15,11 +15,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ollamagate import notify, service
-from ollamagate.config import Config, ConfigError, NotifyConfig
-from ollamagate.network import apply_network_mode
-from ollamagate.server import auth, tls
-from ollamagate.state import State
+from ultraollama.gate import notify, service
+from ultraollama.gate.config import Config, ConfigError, NotifyConfig
+from ultraollama.gate.network import apply_network_mode
+from ultraollama.gate.server import auth, tls
+from ultraollama.gate.state import State
 
 from .conftest import ThreadedServer
 from .fake_ollama import make_fake_ollama
@@ -102,7 +102,7 @@ def test_systemd_exec_start_escapes_specifiers(tmp_path):
 def test_serve_refuses_root_without_flag(monkeypatch, tmp_path):
     from typer.testing import CliRunner
 
-    from ollamagate.__main__ import cli
+    from ultraollama.gate.__main__ import cli
 
     monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path))
     monkeypatch.setattr(service, "running_as_admin", lambda: True)
@@ -116,7 +116,7 @@ def test_logging_setup(headless):
     headless mode must log to stderr while the TUI logs to memory."""
     from collections import deque
 
-    from ollamagate.__main__ import _BufferHandler, configure_logging
+    from ultraollama.gate.__main__ import _BufferHandler, configure_logging
 
     root = logging.getLogger()
     saved = (root.level, list(root.handlers))

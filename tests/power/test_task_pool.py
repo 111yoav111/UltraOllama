@@ -6,7 +6,7 @@ import heapq
 
 import pytest
 
-from ollamapower.scheduling.task_pool import MAX_SKIPS, TaskPool, TaskPriority, TaskRecord, TaskStatus
+from ultraollama.power.scheduling.task_pool import MAX_SKIPS, TaskPool, TaskPriority, TaskRecord, TaskStatus
 
 
 def test_heap_serves_critical_first():

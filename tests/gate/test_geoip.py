@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from ollamagate.config import ConfigError, load_config
-from ollamagate.geoip import GeoIP
+from ultraollama.gate.config import ConfigError, load_config
+from ultraollama.gate.geoip import GeoIP
 
 from .test_proxy_stream import bearer
 
@@ -60,9 +60,9 @@ def test_blocked_country_is_refused_even_with_a_token(gate_factory, client):
 
 
 def test_dashboard_says_whether_geoip_is_on():
-    from ollamagate.admin.service import Admin
-    from ollamagate.config import Config
-    from ollamagate.state import State
+    from ultraollama.gate.admin.service import Admin
+    from ultraollama.gate.config import Config
+    from ultraollama.gate.state import State
 
     admin = Admin(State(), Config(), None)
     assert admin.dashboard()["geoip"].startswith("off")

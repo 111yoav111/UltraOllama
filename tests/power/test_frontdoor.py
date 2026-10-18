@@ -141,7 +141,7 @@ def test_read_timeout_is_a_504_not_unreachable(frontdoor_factory, client):
 
 
 def test_default_read_timeout_is_unlimited():
-    from ollamapower.config import Config
+    from ultraollama.power.config import Config
 
     assert Config().ollama.read_timeout == 0
 
@@ -287,7 +287,7 @@ def test_cors_preflight_and_streamed_cors_headers(frontdoor, client):
 
 
 def test_host_parsing():
-    from ollamapower.hub.frontdoor.hostcheck import host_allowed, split_host
+    from ultraollama.power.hub.frontdoor.hostcheck import host_allowed, split_host
 
     assert split_host("LocalHost:11434") == "localhost"
     assert split_host("[::1]:11434") == "::1"
@@ -331,19 +331,19 @@ def test_untagged_model_name_matches_latest(frontdoor, client):
     ],
 )
 def test_origin_policy_matches_ollamas_defaults(origin, ok):
-    from ollamapower.hub.frontdoor.hostcheck import allowed_origins, origin_allowed
+    from ultraollama.power.hub.frontdoor.hostcheck import allowed_origins, origin_allowed
 
     assert origin_allowed(origin, allowed_origins({})) is ok
 
 
 def test_ollama_origins_env_is_honoured():
-    from ollamapower.hub.frontdoor.hostcheck import allowed_origins, origin_allowed
+    from ultraollama.power.hub.frontdoor.hostcheck import allowed_origins, origin_allowed
 
     assert origin_allowed("chrome-extension://abc", allowed_origins({"OLLAMA_ORIGINS": "chrome-extension://*"}))
 
 
 async def test_host_check_is_off_for_a_lan_listener_like_ollama():
-    from ollamapower.hub.frontdoor.hostcheck import LocalHostOnlyMiddleware
+    from ultraollama.power.hub.frontdoor.hostcheck import LocalHostOnlyMiddleware
 
     seen = []
 

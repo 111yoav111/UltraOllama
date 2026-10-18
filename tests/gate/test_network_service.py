@@ -13,11 +13,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ollamagate import doctor, notify, service
-from ollamagate.config import Config, ConfigError, NotifyConfig, load_config
-from ollamagate.network import apply_network_mode
-from ollamagate.server import tls
-from ollamagate.state import State
+from ultraollama.gate import doctor, notify, service
+from ultraollama.gate.config import Config, ConfigError, NotifyConfig, load_config
+from ultraollama.gate.network import apply_network_mode
+from ultraollama.gate.server import tls
+from ultraollama.gate.state import State
 
 # ----- network modes -------------------------------------------------------------------
 
@@ -156,7 +156,7 @@ def test_notifier_sends_secret_free_messages():
 
     async def run():
         state = State()
-        from ollamagate.server import auth
+        from ultraollama.gate.server import auth
 
         token = auth.new_device_token()
         d = state.add_device(name="Anna's phone", token_hash=auth.hash_token(token), token_prefix="p", paired_via="qr")
@@ -229,7 +229,7 @@ def test_windows_uses_startup_folder_without_admin(tmp_path, monkeypatch):
 def test_service_install_refuses_root(monkeypatch):
     from typer.testing import CliRunner
 
-    from ollamagate.__main__ import cli
+    from ultraollama.gate.__main__ import cli
 
     monkeypatch.setattr(service, "running_as_admin", lambda: True)
     r = CliRunner().invoke(cli, ["service", "install", "--dry-run"])
@@ -239,7 +239,7 @@ def test_service_install_refuses_root(monkeypatch):
 def test_service_install_dry_run_writes_nothing(monkeypatch, tmp_path):
     from typer.testing import CliRunner
 
-    from ollamagate.__main__ import cli
+    from ultraollama.gate.__main__ import cli
 
     monkeypatch.setattr(service, "running_as_admin", lambda: False)
     monkeypatch.setattr(service.Path, "home", classmethod(lambda cls: tmp_path))
@@ -250,7 +250,7 @@ def test_service_install_dry_run_writes_nothing(monkeypatch, tmp_path):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="asserts on POSIX paths")
 def test_service_keeps_the_config_dir(tmp_path, monkeypatch):
-    from ollamagate import service
+    from ultraollama.gate import service
 
     monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path / "og"))
     linux = service.plan(None, platform="linux", home=tmp_path)

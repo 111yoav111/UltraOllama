@@ -12,9 +12,9 @@ import zipfile
 import httpx
 import pytest
 
-from ollamapower.llamacpp import install as inst
-from ollamapower.llamacpp import variants
-from ollamapower.llamacpp.variants import Variant, VariantError, archives_for, resolve_backend
+from ultraollama.power.llamacpp import install as inst
+from ultraollama.power.llamacpp import variants
+from ultraollama.power.llamacpp.variants import Variant, VariantError, archives_for, resolve_backend
 
 
 def make_tgz(files: dict[str, bytes], links: dict[str, str] | None = None, top: str = "llama-b1") -> bytes:
@@ -206,13 +206,13 @@ def test_pins_file_covers_every_variant():
     ],
 )
 def test_integrated_gpus_are_recognised(description, integrated):
-    from ollamapower.llamacpp.binaries import Device
+    from ultraollama.power.llamacpp.binaries import Device
 
     assert Device("Vulkan0", description, 16384, 16000).integrated is integrated
 
 
 def test_llama_cpp_devices_are_matched_to_the_owners_gpu_numbers():
-    from ollamapower.llamacpp.binaries import Device, telemetry_indexes
+    from ultraollama.power.llamacpp.binaries import Device, telemetry_indexes
 
     gib = 1024**3
     # CUDA (without PCI order) puts the fastest first; NVML numbers by PCI bus.
@@ -240,7 +240,7 @@ def test_llama_cpp_devices_are_matched_to_the_owners_gpu_numbers():
 def test_llama_cpp_runs_with_pci_device_order(tmp_path, monkeypatch):
     import subprocess
 
-    from ollamapower.llamacpp.binaries import LlamaCpp
+    from ultraollama.power.llamacpp.binaries import LlamaCpp
 
     seen = {}
 
@@ -307,7 +307,7 @@ def test_unpack_failure_is_an_install_error_and_leaves_nothing(tmp_path, monkeyp
 
 
 def test_ensure_turns_os_errors_into_a_message(tmp_path, monkeypatch):
-    from ollamapower.llamacpp import manager
+    from ultraollama.power.llamacpp import manager
 
     def locked(*_a, **_k):
         raise PermissionError(13, "Access is denied")

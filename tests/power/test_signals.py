@@ -7,7 +7,7 @@ import signal
 
 import pytest
 
-from ollamapower.cli_common import stop_like_ctrl_c
+from ultraollama.power.cli_common import stop_like_ctrl_c
 
 STOP_SIGNALS = [signal.SIGTERM] + ([signal.SIGBREAK] if hasattr(signal, "SIGBREAK") else [])
 

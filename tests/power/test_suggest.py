@@ -8,16 +8,16 @@ from typing import Any
 import httpx
 import pytest
 
-from ollamapower.admin.ipc import AdminError
-from ollamapower.admin.service import Admin
-from ollamapower.config import Config
-from ollamapower.hub.nodes import Node, clean_capabilities, clean_lending, clean_telemetry
-from ollamapower.hub.planner import GIB, Device
-from ollamapower.hub.runtime import Hub
-from ollamapower.hub.suggest import catalog_info, load_catalog, pool_devices, suggest, verdict
-from ollamapower.llamacpp.install import Pins
-from ollamapower.ollama.client import InstalledModel
-from ollamapower.state import StateStore
+from ultraollama.power.admin.ipc import AdminError
+from ultraollama.power.admin.service import Admin
+from ultraollama.power.config import Config
+from ultraollama.power.hub.nodes import Node, clean_capabilities, clean_lending, clean_telemetry
+from ultraollama.power.hub.planner import GIB, Device
+from ultraollama.power.hub.runtime import Hub
+from ultraollama.power.hub.suggest import catalog_info, load_catalog, pool_devices, suggest, verdict
+from ultraollama.power.llamacpp.install import Pins
+from ultraollama.power.ollama.client import InstalledModel
+from ultraollama.power.state import StateStore
 
 from .tiny_gguf import write_tiny_llama
 
@@ -151,7 +151,7 @@ async def test_a_model_too_big_for_the_hub_runs_pooled_and_shows_measured_speeds
 
 
 async def test_admin_command_and_table(tiny):
-    from ollamapower.__main__ import render_suggest
+    from ultraollama.power.__main__ import render_suggest
 
     hub, _ = tiny
     async with httpx.AsyncClient(base_url=hub.config.ollama.url, trust_env=False) as http:
@@ -198,7 +198,7 @@ def test_a_model_spilling_into_the_hubs_ram_is_not_called_fine():
 
 
 def test_a_cpu_helper_shows_the_ram_it_lends_not_an_empty_gpu():
-    from ollamapower.__main__ import render_nodes
+    from ultraollama.power.__main__ import render_nodes
 
     lending, off = helper("laptop", allow_cpu=True), helper("desk")  # 32 GB, 8 used, 3 kept for the owner
     assert lending.summary()["ram_lendable"] == 21 * GIB and off.summary()["ram_lendable"] == 0
@@ -207,7 +207,7 @@ def test_a_cpu_helper_shows_the_ram_it_lends_not_an_empty_gpu():
 
 
 def test_a_gpu_helper_that_could_lend_ram_too_says_how():
-    from ollamapower.hub.suggest import _pool
+    from ultraollama.power.hub.suggest import _pool
 
     gpu = [{"name": "RTX", "total": 12 * GIB}]
     _, reasons = _pool([helper("desktop", gpus=gpu)])  # 32 GB, 8 used, 3 kept: 21 GB it could lend

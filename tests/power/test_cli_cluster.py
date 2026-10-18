@@ -12,7 +12,7 @@ import sys
 import pytest
 import typer
 
-from ollamapower.agent.cli import parse_hub_address
+from ultraollama.power.agent.cli import parse_hub_address
 
 from .conftest import free_port, wait_for
 
@@ -140,7 +140,7 @@ def test_agent_without_token_explains(tmp_path):
 
 def test_agent_refuses_unknown_key_headless(tmp_path):
     """No terminal to ask in and no --hub-fingerprint: the agent stops before sending the token."""
-    from ollamapower.core.auth import new_token
+    from ultraollama.power.core.auth import new_token
 
     port = free_port()
     hub_dir, agent_dir = tmp_path / "hub", tmp_path / "agent"

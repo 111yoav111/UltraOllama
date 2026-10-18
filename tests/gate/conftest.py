@@ -11,11 +11,11 @@ import httpx
 import pytest
 import uvicorn
 
-from ollamagate.config import Config
-from ollamagate.server import auth
-from ollamagate.server.app import create_app
-from ollamagate.server.runner import build_server
-from ollamagate.state import Device, DeviceLimits, State
+from ultraollama.gate.config import Config
+from ultraollama.gate.server import auth
+from ultraollama.gate.server.app import create_app
+from ultraollama.gate.server.runner import build_server
+from ultraollama.gate.state import Device, DeviceLimits, State
 
 from .fake_ollama import Recorder, make_fake_ollama
 

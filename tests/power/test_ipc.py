@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ollamapower.admin import ipc
+from ultraollama.power.admin import ipc
 
 
 async def handler(cmd, args):
@@ -134,7 +134,7 @@ async def test_slow_hub_is_busy_not_down(tmp_path):
 async def test_cli_reports_a_busy_hub_with_exit_1(tmp_path, monkeypatch, capsys):
     import typer
 
-    from ollamapower.cli_common import call
+    from ultraollama.power.cli_common import call
 
     async def slow(cmd, args):
         await asyncio.sleep(1.0)
