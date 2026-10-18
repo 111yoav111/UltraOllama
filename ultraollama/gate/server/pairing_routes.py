@@ -16,8 +16,8 @@ from fastapi import FastAPI, Request
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
+from ...common.ratelimit import RateLimiter, client_key
 from ..config import Config
-from ..ratelimit import RateLimiter, client_key
 from ..state import DeviceLimits, State
 from . import pairing
 from .app_routes import session_cookie_header

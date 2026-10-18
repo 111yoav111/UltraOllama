@@ -12,13 +12,13 @@ import time
 import pytest
 from typer.testing import CliRunner
 
+from ultraollama.common.ratelimit import client_key
 from ultraollama.common.textsafe import safe_text
 from ultraollama.gate.__main__ import cli
 from ultraollama.gate.admin import ipc
 from ultraollama.gate.admin.ipc import AdminError
 from ultraollama.gate.admin.service import Admin
 from ultraollama.gate.config import Config
-from ultraollama.gate.ratelimit import client_key
 from ultraollama.gate.server import auth, pairing
 from ultraollama.gate.state import DeviceStatus, State
 

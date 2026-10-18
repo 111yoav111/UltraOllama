@@ -316,7 +316,9 @@ class Hub:
                 "configured": self.config.control.enabled,
                 "port": self.control.port if self.control is not None and self.control.server else None,
                 "fingerprint": self.fingerprint,
-                "bans": {ip: round(left) for ip, left in self.control.bans.active().items()} if self.control else {},
+                "bans": {ip: None if left is None else round(left) for ip, left in self.control.bans.active().items()}
+                if self.control
+                else {},
             },
             "hub_hardware": {**self.local_static, "live": self.local_sample},
             "events": list(self.recent_events)[-20:],

@@ -15,8 +15,8 @@ from dataclasses import asdict, fields, replace
 from typing import Any
 from urllib.parse import urlsplit
 
+from ...common.ratelimit import client_key
 from ..config import Config, ConfigError, is_loopback_host
-from ..ratelimit import client_key
 from ..server import auth, pairing
 from ..state import PRIORITIES, Device, DeviceLimits, DeviceStatus, State, WindowState
 from ..uaparse import summarize as summarize_ua

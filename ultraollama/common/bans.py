@@ -1,12 +1,21 @@
-"""fail2ban-style IP bans.
+"""fail2ban-style IP bans, one implementation for both doors.
 
-Too many failed logins / pairing attempts from one client within a window
-bans it for a while; each further ban (a "strike") doubles the duration, up
-to a maximum. Strikes are forgotten a quiet day after the last ban ends. Only
-distinct wrong credentials count (see ``record_failure``). The owner can also ban
-and unban manually. IPv6 clients are handled per /64 (see ``client_key``).
-Loopback clients are never banned automatically, so the owner can't lock
-themselves out while testing.
+Too many failed logins / pairing attempts / helper handshakes from one client
+within a window bans it for a while; each further ban (a "strike") doubles the
+duration, up to a maximum. Strikes are forgotten a quiet day after the last
+ban ends. Only distinct wrong credentials count (see ``record_failure``). A
+successful login forgets that client's recent failures (``succeeded``; not its
+bans or strikes), so a helper that sometimes hangs up mid-handshake never piles
+up towards a ban. The owner can also ban and unban manually. IPv6 clients are
+handled per /64 (see ``client_key``).
+
+Loopback clients are never banned automatically at the gate, so the owner
+can't lock themselves out while testing; the helpers' control plane counts
+them like anyone else (``exempt_loopback=False``), as OllamaPower always did.
+When the table is full, ``evict_when_full`` decides: the gate drops the
+auto-ban that ends soonest, so the newest attacker is still banned
+(OllamaGate's rule); the control plane keeps every active ban, so flooding it
+from many addresses can't un-ban anyone (OllamaPower's rule).
 """
 
 from __future__ import annotations
@@ -50,11 +59,13 @@ class BanList:
         window_seconds: float = 600,
         ban_seconds: float = 3600,
         max_ban_seconds: float = 7 * 86400,
+        evict_when_full: bool = True,
     ) -> None:
         self.threshold = threshold
         self.window = window_seconds
         self.ban_seconds = ban_seconds
         self.max_ban_seconds = max_ban_seconds
+        self.evict_when_full = evict_when_full
         self.bans: dict[str, Ban] = {}
         self._failures: OrderedDict[str, deque[tuple[float, str]]] = OrderedDict()  # (time, fingerprint)
         self._strikes: OrderedDict[str, tuple[int, float]] = OrderedDict()  # key -> (count, when the last ban ended)
@@ -78,7 +89,12 @@ class BanList:
         return ban
 
     def record_failure(
-        self, ip: str | None, reason: str, fingerprint: str = "", now: float | None = None
+        self,
+        ip: str | None,
+        reason: str,
+        fingerprint: str = "",
+        now: float | None = None,
+        exempt_loopback: bool = True,
     ) -> Ban | None:
         """Count a failure; returns the new Ban if this one tipped the client over.
 
@@ -87,7 +103,7 @@ class BanList:
         device still using its token from before a restart repeats the same one
         and must not get its owner's IP banned.
         """
-        if ip is None or _is_loopback(ip):
+        if ip is None or (exempt_loopback and _is_loopback(ip)):
             return None
         now = time.time() if now is None else now
         key = client_key(ip)
@@ -110,6 +126,11 @@ class BanList:
         hits.append((now, fingerprint))
         if len(hits) < self.threshold:
             return None
+        if len(self.bans) >= MAX_TRACKED_CLIENTS:
+            self.sweep(now)
+            auto = [b for b in self.bans.values() if not b.manual]
+            if len(self.bans) >= MAX_TRACKED_CLIENTS and not (self.evict_when_full and auto):
+                return None  # every slot holds a ban we keep
         del self._failures[key]
         count, last_until = self._strikes.get(key, (0, 0.0))
         if now - last_until > STRIKE_MEMORY_SECONDS:
@@ -123,11 +144,20 @@ class BanList:
         if len(self.bans) >= MAX_TRACKED_CLIENTS:
             # Full (someone with a huge address range): drop the auto-ban that ends soonest.
             auto = [b for b in self.bans.values() if not b.manual]
-            if auto:
-                del self.bans[min(auto, key=lambda b: b.until or 0.0).key]
+            del self.bans[min(auto, key=lambda b: b.until or 0.0).key]
         ban = Ban(key=key, reason=reason, created_at=now, until=now + duration, manual=False, strikes=count)
         self.bans[key] = ban
         return ban
+
+    def succeeded(self, ip: str | None) -> None:
+        """A login from ``ip`` succeeded: forget its recent failures (an active ban and its strikes stay)."""
+        if ip is not None:
+            self._failures.pop(client_key(ip), None)
+
+    def active(self, now: float | None = None) -> dict[str, float | None]:
+        """Banned key -> seconds left (None = until the owner lifts it), for status views."""
+        now = time.time() if now is None else now
+        return {k: None if b.until is None else b.until - now for k, b in self.bans.items() if b.active(now)}
 
     def ban(self, ip: str, reason: str, seconds: float | None, now: float | None = None) -> Ban:
         now = time.time() if now is None else now

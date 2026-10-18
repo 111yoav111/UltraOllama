@@ -291,7 +291,10 @@ class HubTUI(App[None]):
                 where += f" · hub CPU {plan['cpu_layers']}"
             rows.append(("Split mode", f"{session['model']} {session['state']} · layers: {where or '-'}"))
         if c.get("bans"):
-            rows.append(("Banned IPs", ", ".join(f"{ip} ({left}s)" for ip, left in c["bans"].items())))
+            bans = ", ".join(
+                f"{ip} ({'until lifted' if left is None else f'{left}s'})" for ip, left in c["bans"].items()
+            )
+            rows.append(("Banned IPs", bans))
         for label, value in rows:
             if isinstance(value, Text):
                 grid.add_row(label, value)

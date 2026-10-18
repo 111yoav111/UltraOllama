@@ -749,29 +749,43 @@ async def test_a_successful_login_clears_abandoned_handshakes(tmp_path, hub_key)
         await s.close()
 
 
+def _fail(bans, ip, now):
+    """A failed helper login, counted the way the control plane counts it (loopback too)."""
+    ban = bans.record_failure(ip, "bad token", now=now, exempt_loopback=False)
+    return None if ban is None else ban.until - ban.created_at
+
+
 def test_success_forgets_failures_but_not_bans():
-    from ultraollama.power.hub.bans import BanList
+    from ultraollama.common.bans import BanList
 
-    bans = BanList(failures=2, window=60, ban_seconds=10, max_seconds=100)
-    bans.fail("10.0.0.1", now=0)
-    bans.succeeded("10.0.0.1", now=1)
-    assert bans.fail("10.0.0.1", now=2) is None  # the count started again
-    assert bans.fail("10.0.0.1", now=3) == 10
-    bans.succeeded("10.0.0.1", now=4)
+    bans = BanList(threshold=2, window_seconds=60, ban_seconds=10, max_ban_seconds=100)
+    _fail(bans, "10.0.0.1", now=0)
+    bans.succeeded("10.0.0.1")
+    assert _fail(bans, "10.0.0.1", now=2) is None  # the count started again
+    assert _fail(bans, "10.0.0.1", now=3) == 10
+    bans.succeeded("10.0.0.1")
     assert bans.banned("10.0.0.1", now=5)  # an active ban stays
-    bans.fail("10.0.0.1", now=20)
-    assert bans.fail("10.0.0.1", now=21) == 20  # and so does the repeat-offence doubling
+    _fail(bans, "10.0.0.1", now=20)
+    assert _fail(bans, "10.0.0.1", now=21) == 20  # and so does the repeat-offence doubling
 
 
-def test_active_bans_survive_a_full_table():
-    from ultraollama.power.hub.bans import BanList
+def test_loopback_helpers_are_counted(tmp_path):
+    from ultraollama.common.bans import BanList
 
-    bans = BanList(failures=1, window=60, ban_seconds=600, max_seconds=600)
-    bans.MAX_TRACKED = 10
+    bans = BanList(threshold=1, window_seconds=60, ban_seconds=10, max_ban_seconds=100)
+    assert bans.record_failure("127.0.0.1", "bad token", now=0) is None  # the gate's rule
+    assert _fail(bans, "127.0.0.1", now=0) == 10  # the control plane's
+
+
+def test_active_bans_survive_a_full_table(monkeypatch):
+    from ultraollama.common import bans as bans_mod
+
+    monkeypatch.setattr(bans_mod, "MAX_TRACKED_CLIENTS", 10)
+    bans = bans_mod.BanList(threshold=1, window_seconds=60, ban_seconds=600, max_ban_seconds=600, evict_when_full=False)
     for i in range(10):
-        bans.fail(f"10.0.0.{i}", now=0)
+        _fail(bans, f"10.0.0.{i}", now=0)
     for i in range(50):
-        bans.fail(f"10.0.1.{i}", now=1)  # flood from other addresses
+        _fail(bans, f"10.0.1.{i}", now=1)  # flood from other addresses
     assert all(bans.banned(f"10.0.0.{i}", now=2) for i in range(10))
 
 

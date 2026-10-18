@@ -15,7 +15,7 @@ from typing import Sequence
 
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
-from ..ratelimit import client_key
+from ...common.ratelimit import client_key
 from .netutil import IPNetwork, is_trusted
 from .tls import peer_cert_fingerprint
 

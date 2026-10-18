@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from ultraollama.gate.bans import BanList
+from ultraollama.common.bans import BanList
 from ultraollama.gate.server.policy import (
     apply_body_policy,
     filter_model_list,
@@ -341,7 +341,7 @@ def test_large_non_streamed_body_still_counted_exactly():
 
 
 def test_rpm_retry_after_after_limit_lowered():
-    from ultraollama.gate.ratelimit import RateLimiter
+    from ultraollama.common.ratelimit import RateLimiter
 
     rl = RateLimiter(60, 60.0)
     for i in range(10):
@@ -394,7 +394,7 @@ def test_scrub_modelfile_adapter_and_relative_from():
 
 
 def test_ban_table_is_bounded(monkeypatch):
-    import ultraollama.gate.bans as bans_mod
+    import ultraollama.common.bans as bans_mod
 
     monkeypatch.setattr(bans_mod, "MAX_TRACKED_CLIENTS", 5)
     bans = BanList(threshold=1)

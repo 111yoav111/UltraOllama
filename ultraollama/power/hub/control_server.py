@@ -42,13 +42,13 @@ from typing import Any
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from ...common.aio import wait_for
+from ...common.bans import BanList
 from .. import __version__
 from ..config import ControlConfig
 from ..core import protocol
 from ..core.auth import check_token
 from ..core.channel import PRE_AUTH_MAX_FRAME, Channel
 from ..core.encrypt_layer import MAX_FRAME, CryptoError, SessionCrypto
-from .bans import BanList
 from .nodes import Node, NodeRegistry
 
 log = logging.getLogger("ollamapower.control")
@@ -105,7 +105,9 @@ class ControlServer:
         self.token = token
         self.emit = emit
         self.networks = [ipaddress.ip_network(c, strict=False) for c in config.allowed_networks]
-        self.bans = BanList(config.ban_failures, config.ban_window, config.ban_seconds, config.max_ban_seconds)
+        self.bans = BanList(
+            config.ban_failures, config.ban_window, config.ban_seconds, config.max_ban_seconds, evict_when_full=False
+        )
         self.server: asyncio.AbstractServer | None = None
         self._tests: dict[str, _NetTest] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
@@ -179,10 +181,12 @@ class ControlServer:
             self.emit("auth_failed", ip=ip, reason=reason)
         else:
             log.debug("counted a failure for %s: %s", ip, reason)
-        banned_for = self.bans.fail(ip)
-        if banned_for is not None:
-            log.warning("banned %s for %d s after repeated failed logins", ip, banned_for)
-            self.emit("ip_banned", ip=ip, seconds=int(banned_for))
+        # Helpers may run on the hub's own machine, so loopback is counted too (unlike at the gate).
+        ban = self.bans.record_failure(ip, reason, exempt_loopback=False)
+        if ban is not None and ban.until is not None:
+            seconds = ban.until - ban.created_at
+            log.warning("banned %s for %d s after repeated failed logins", ip, seconds)
+            self.emit("ip_banned", ip=ip, seconds=int(seconds))
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = writer.get_extra_info("peername")
