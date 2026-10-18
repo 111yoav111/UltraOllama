@@ -153,6 +153,9 @@ class ControlConfig:
     max_nodes: int = 32
     # Unfinished handshakes one IP may hold open at once (a helper needs one).
     max_pending_per_ip: int = 4
+    # Helpers may log in with the shared cluster token from .env. Helpers paired with a code or link
+    # have their own token; once every helper is paired, false refuses the shared one.
+    allow_cluster_token: bool = True
 
 
 @dataclass

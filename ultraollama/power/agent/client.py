@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import logging
 import os
 import secrets
@@ -37,7 +38,8 @@ from .. import __version__
 from ..core import protocol
 from ..core.channel import Channel
 from ..core.encrypt_layer import CryptoError, SessionCrypto
-from ..files import write_private
+from ..files import write_private, write_token
+from ..hub.helper_pairing import JoinInfo, proof
 from ..telemetry import Telemetry, network_info
 from .config import AgentConfig, LendingRules, load_agent_config, save_agent_config
 from .lending import TUNNEL_QUIET, LendingGuard
@@ -107,9 +109,14 @@ class AgentClient:
         port: int,
         confirm: Confirm | None = None,
         telemetry: Telemetry | None = None,
+        pairing: JoinInfo | None = None,
     ) -> None:
         self.config = config
         self.token = token
+        # Joining with a pairing code or link (hub/helper_pairing.py): used once, then the hub's token is kept.
+        self.pairing = pairing
+        if pairing is not None and pairing.fingerprint:
+            config.hub.fingerprint = pairing.fingerprint  # a link carries the key: pin it up front
         self.address = address
         self.port = port
         self.confirm = confirm
@@ -201,7 +208,11 @@ class AgentClient:
             raise
         channel = Channel(reader, writer, crypto)
         self.channel = channel
-        if not await self._check_pin(crypto.peer_fingerprint or ""):
+        fingerprint = crypto.peer_fingerprint or ""
+        unknown_hub = self.known.get(self.hub_key) is None and not normalize_fingerprint(self.config.hub.fingerprint)
+        if self.pairing is not None and unknown_hub:
+            self.state.fingerprint = fingerprint  # the code authenticates the hub: pinned once it proves it knows it
+        elif not await self._check_pin(fingerprint):
             # The owner must confirm a new key, which can take longer than the hub's
             # handshake timeout: hang up, ask, and come straight back once trusted.
             await channel.close()
@@ -214,18 +225,25 @@ class AgentClient:
             agent_version=__version__,
             node_id=self.state.node_id,
             name=self.config.display_name,
-            token=self.token,
+            token=self.token or "",
+            **(
+                {"pairing_proof": proof("helper", self.pairing.secret, fingerprint, self.state.node_id)}
+                if self.pairing is not None
+                else {}
+            ),
         )
         reply = await wait_for(channel.recv(), CONNECT_TIMEOUT)
         if reply is None:
             raise ConnectionError("the hub closed the connection")
         if reply["type"] == "reject":
-            if reply["code"] in ("bad_token", "protocol"):
+            if reply["code"] in ("bad_token", "protocol", "revoked"):
                 raise AgentStopped(f"the hub refused us: {safe_text(reply['reason'], 200)}")
             self.state.error = f"the hub refused us: {safe_text(reply['reason'], 200)}"
             return RECONNECT_DELAY * 6 if reply["code"] == "banned" else RECONNECT_DELAY
         if reply["type"] != "welcome":
             raise protocol.ProtocolError(f"expected welcome, got {reply['type']}")
+        if self.pairing is not None:
+            await self._finish_pairing(channel, fingerprint)
         self.welcome = reply
         self.state.connection, self.state.error = "connected", ""
         self.state.connected_since = time.time()
@@ -237,6 +255,30 @@ class AgentClient:
         self.state.lend_state, self.state.lend_reason = decision.state, decision.reason
         await self._send_lend_state()
         return await self._serve(channel, float(reply["heartbeat_interval"]))
+
+    async def _finish_pairing(self, channel: Channel, fingerprint: str) -> None:
+        """The hub's answer to a pairing code: check it knows the code too, then keep its key and our token."""
+        assert self.pairing is not None
+        paired = await wait_for(channel.recv(), CONNECT_TIMEOUT)
+        if paired is None or paired["type"] != "paired":
+            raise AgentStopped("the hub accepted the pairing code but sent no token; pair again")
+        expected = proof("hub", self.pairing.secret, fingerprint, self.state.node_id)
+        if not hmac.compare_digest(paired["proof"], expected):
+            raise AgentStopped(
+                "the hub didn't prove it knows the pairing code: something may be impersonating it. Not trusted."
+            )
+        if self.known.get(self.hub_key) is None:
+            self._pin(fingerprint)
+        write_token(self.config.env_path, paired["token"])
+        self.token, self.pairing = paired["token"], None
+        if (self.config.hub.address, self.config.hub.port) != (self.address, self.port):
+            # Remember where the hub is, so the next start needs neither --hub nor --join.
+            self.config.hub.address, self.config.hub.port = self.address, self.port
+            try:
+                save_agent_config(self.config)
+            except (OSError, ValueError) as exc:
+                self.state.note(f"couldn't save the hub's address in agent.toml ({type(exc).__name__})")
+        self.state.note("paired with the hub: this helper has its own token now")
 
     async def _check_pin(self, fingerprint: str) -> bool:
         """True if the hub key is trusted now; False if the owner has to be asked first."""

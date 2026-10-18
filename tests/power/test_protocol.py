@@ -19,6 +19,7 @@ EXAMPLES: dict[str, tuple[str, dict]] = {
         "node",
         {"protocol": "1.0", "agent_version": "0.1.0", "node_id": NODE_ID, "name": "desk", "token": "op_x"},
     ),
+    "paired": ("hub", {"token": "uh_x", "proof": "ab" * 32}),
     "welcome": (
         "hub",
         {

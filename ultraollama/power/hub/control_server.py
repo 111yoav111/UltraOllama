@@ -48,7 +48,8 @@ from .. import __version__
 from ..core import protocol
 from ..core.auth import check_token
 from ..core.channel import PRE_AUTH_MAX_FRAME, Channel
-from ..core.encrypt_layer import MAX_FRAME, CryptoError, SessionCrypto
+from ..core.encrypt_layer import MAX_FRAME, CryptoError, SessionCrypto, public_key_fingerprint
+from .helper_pairing import HelperPairing, proof
 from .nodes import Node, NodeRegistry
 
 log = logging.getLogger("ollamapower.control")
@@ -110,6 +111,7 @@ class ControlServer:
             b = BansConfig()
             bans = BanList(b.failures, b.window_seconds, b.ban_seconds, b.max_ban_seconds)
         self.bans = bans  # the hub's list, which the gate shares when both run in one process
+        self.pairing = HelperPairing(registry.state, public_key_fingerprint(key.public_key()))
         self.server: asyncio.AbstractServer | None = None
         self._tests: dict[str, _NetTest] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
@@ -260,9 +262,32 @@ class ControlServer:
             await wait_for(channel.send("reject", code=code, reason=reason), REJECT_TIMEOUT)
 
     async def _admit(self, hello: dict[str, Any], ip: str, channel: Channel) -> Node | None:
-        if not check_token(hello["token"], self.token):
+        node_id = hello["node_id"]
+        if self.pairing.revoked(node_id) and not hello.get("pairing_proof"):  # pairing again lifts it
+            self._fail(ip, "revoked helper")
+            await self._reject(channel, "revoked", "the hub's owner removed this helper; pair it again to rejoin")
+            return None
+        paired_with = None
+        if hello.get("pairing_proof"):
+            # Joining with a pairing code or link. Refuse an incompatible helper before the window is used up.
+            if channel.crypto.legacy or not protocol.compatible(hello["protocol"]):
+                await self._reject(channel, "protocol", f"install UltraOllama {__version__} on this helper")
+                return None
+            paired_with = self.pairing.redeem(hello["pairing_proof"], node_id)
+            if paired_with is None:
+                self._fail(ip, "wrong pairing code")
+                reason = "wrong or expired pairing code (open a new one on the hub: ultraollama power nodes pair)"
+                await self._reject(channel, "bad_token", reason)
+                return None
+        elif not (
+            self.pairing.check(node_id, hello["token"])
+            or (self.config.allow_cluster_token and check_token(hello["token"], self.token))
+        ):
             self._fail(ip, "bad token")
-            await self._reject(channel, "bad_token", "wrong cluster token (copy OLLAMAPOWER_TOKEN from the hub)")
+            reason = "wrong cluster token (pair this helper with a code, or copy ULTRAOLLAMA_TOKEN from the hub)"
+            if not self.config.allow_cluster_token:
+                reason = "this hub only accepts paired helpers: pair it with ultraollama power nodes pair"
+            await self._reject(channel, "bad_token", reason)
             return None
         legacy = channel.crypto.legacy
         if legacy or not protocol.compatible(hello["protocol"]):
@@ -298,8 +323,21 @@ class ControlServer:
             heartbeat_interval=HEARTBEAT_INTERVAL,
             heartbeat_timeout=self.config.heartbeat_timeout,
         )
+        if paired_with is not None:
+            token = self.pairing.issue(node.node_id, node.name)
+            await channel.send(
+                "paired", token=token, proof=proof("hub", paired_with, self.pairing.fingerprint, node.node_id)
+            )
+            self.emit("helper_paired", node=node.node_id, name=node.name, ip=ip)
         log.info("helper %s (%s) joined from %s", node.name, node.node_id[:8], ip)
         return node
+
+    def revoke(self, node: Node) -> None:
+        """Forget the helper's own token, refuse its node id from now on, and drop it if connected."""
+        self.pairing.revoke(node.node_id)
+        if node.connected and node.channel is not None:
+            self._spawn(node.channel.close("revoked by the hub's owner"))
+        self.emit("helper_revoked", node=node.node_id, name=node.name)
 
     async def _session(self, node: Node, channel: Channel) -> None:
         reason = "disconnected"

@@ -97,6 +97,9 @@ def agent(
         "", "--hub", help="The hub's address: ip[:port] or [ipv6]:port (or set hub.address in agent.toml)"
     ),
     hub_fingerprint: str = typer.Option("", "--hub-fingerprint", help="Trust this hub key on first connect"),
+    join: str = typer.Option(
+        "", "--join", help="Join with a pairing code (with --hub) or link from `ultraollama power nodes pair`"
+    ),
     name: str = typer.Option("", "--name", help="How this helper appears on the hub"),
     no_tui: bool = typer.Option(False, "--no-tui", help="Run headless with plain logs"),
     allow_root: bool = typer.Option(False, "--allow-root", help="Run even as root/Administrator (not recommended)"),
@@ -107,6 +110,7 @@ def agent(
         return
     from ..admin.ipc import start_control_server
     from ..files import token_problem
+    from ..hub.helper_pairing import PairingError, parse_join
     from .client import AgentClient, AgentStopped
     from .pinning import format_fingerprint
     from .service import AgentAdmin
@@ -114,6 +118,15 @@ def agent(
     cfg = _load_agent(_config_dir(config_dir))
     refuse_root(allow_root, "agent")
     address, port = cfg.hub.address, cfg.hub.port
+    pairing = None
+    if join:
+        try:
+            pairing = parse_join(join)
+        except PairingError as exc:
+            typer.secho(str(exc), fg=typer.colors.RED, err=True)
+            raise typer.Exit(2) from None
+        if pairing.address:
+            address, port = pairing.address, pairing.port
     if hub:
         address, port = parse_hub_address(hub, cfg.hub.port)
     if not address:
@@ -124,10 +137,10 @@ def agent(
     if name:
         cfg.agent.name = name
     token, problem = token_problem(cfg.env_path)
-    if problem or token is None:
+    if pairing is None and (problem or token is None):
         typer.secho(
-            f"{problem}. On the hub run `ollamapower token show` and put that line in {cfg.env_path} "
-            "(or set OLLAMAPOWER_TOKEN to it).",
+            f"{problem}. Pair this helper (on the hub: ultraollama power nodes pair, then --join here), or "
+            f"run `ollamapower token show` on the hub and put that line in {cfg.env_path}.",
             fg=typer.colors.RED,
             err=True,
         )
@@ -146,7 +159,7 @@ def agent(
         typer.echo("Compare it with what `ollamapower hub` shows on the hub PC.")
         return await asyncio.to_thread(typer.confirm, "Trust this hub?", default=False)
 
-    client = AgentClient(cfg, token, address, port, confirm=ask_in_terminal if no_tui else None)
+    client = AgentClient(cfg, token or "", address, port, confirm=ask_in_terminal if no_tui else None, pairing=pairing)
 
     async def main() -> int:
         try:

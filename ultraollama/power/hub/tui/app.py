@@ -29,6 +29,7 @@ from ...cli_common import control_text, tunnel_test_lines
 from ...tui.widgets import (
     STATUS_DOT,
     ConfirmScreen,
+    MessageScreen,
     ago,
     bar,
     duration,
@@ -80,7 +81,16 @@ class NodeTable(DataTable):
 
 
 # Actions only offered on some tabs (hidden from the footer elsewhere).
-NODE_ACTIONS = {"node_pause", "node_kick", "node_net_test", "node_tunnel", "node_tunnel_test", "node_forget"}
+NODE_ACTIONS = {
+    "node_pause",
+    "node_kick",
+    "node_net_test",
+    "node_tunnel",
+    "node_tunnel_test",
+    "node_forget",
+    "node_pair",
+    "node_revoke",
+}
 MODEL_ACTIONS = {"model_benchmark", "model_pin_split", "model_force_local", "model_unpin"}
 
 
@@ -100,6 +110,8 @@ class HubTUI(App[None]):
         Binding("t", "node_tunnel", "Tunnel"),
         Binding("m", "node_tunnel_test", "Tunnel test"),
         Binding("x", "node_forget", "Forget"),
+        Binding("a", "node_pair", "Add helper"),
+        Binding("r", "node_revoke", "Revoke"),
         Binding("b", "model_benchmark", "Benchmark"),
         Binding("l", "model_pin_split", "Pin split"),
         Binding("f", "model_force_local", "Force local"),
@@ -648,6 +660,35 @@ class HubTUI(App[None]):
                 self.say(f"Kicked {name}; it will reconnect in a minute (pause it to stop using it).")
 
         self.push_screen(ConfirmScreen(f"Disconnect {safe(name)} now?"), done)
+
+    async def action_node_pair(self) -> None:
+        from ....gate import qr
+        from ...agent.pinning import format_fingerprint
+
+        info = await self._admin("nodes.pair")
+        if info is None:
+            return
+        body = Text.assemble(
+            ("Code: ", "bold"),
+            (info["code"], "bold"),
+            f"   on the helper: ultraollama agent --hub {info['address']} --join {info['code']}\n\n",
+            qr.render_text(info["link"]),
+            f"\nLink: {info['link']}\n\nHub key: {format_fingerprint(info['fingerprint'])}\n",
+            ("The code proves the hub's key to the helper. One helper, until it expires.", "dim"),
+        )
+        self.push_screen(MessageScreen("Add a helper", body))
+
+    def action_node_revoke(self) -> None:
+        node_id = self._target()
+        if node_id is None:
+            return
+        name = self.hub.registry.nodes[node_id].name
+
+        async def done(yes: bool | None) -> None:
+            if yes and await self._admin("nodes.revoke", ref=node_id) is not None:
+                self.say(f"Revoked {name}: it must be paired again to rejoin.")
+
+        self.push_screen(ConfirmScreen(f"Revoke {safe(name)}? It is disconnected and must be paired again."), done)
 
     def action_node_net_test(self) -> None:
         node_id = self._target()

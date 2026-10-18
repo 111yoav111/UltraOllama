@@ -77,9 +77,13 @@ SCHEMAS: dict[str, tuple[Direction, dict[str, Field]]] = {
             "agent_version": (STR, True),
             "node_id": (STR, True),
             "name": (STR, True),
-            "token": (STR, True),
+            "token": (STR, True),  # "" when joining with a pairing code or link
+            # HMAC of the pairing code/link secret, bound to the hub key the helper sees (hub/helper_pairing.py)
+            "pairing_proof": (STR, False),
         },
     ),
+    # After "welcome", to a helper that paired: its own token, and the hub's proof that it knows the code.
+    "paired": (Direction.TO_AGENT, {"token": (STR, True), "proof": (STR, True)}),
     "welcome": (
         Direction.TO_AGENT,
         {
@@ -131,7 +135,7 @@ SCHEMAS: dict[str, tuple[Direction, dict[str, Field]]] = {
 LEND_STATES = ("lending", "paused", "yielding")
 NET_TEST_KINDS = ("request", "rtt", "down", "up")
 TUNNEL_MODES = ("secure", "direct")
-REJECT_CODES = ("bad_token", "protocol", "banned", "not_allowed", "duplicate", "full", "malformed")
+REJECT_CODES = ("bad_token", "protocol", "banned", "not_allowed", "duplicate", "full", "malformed", "revoked")
 
 # Messages hub -> agent and agent -> hub, for direction checks.
 _ROLE_SENDS = {"hub": (Direction.TO_AGENT, Direction.BOTH), "node": (Direction.TO_HUB, Direction.BOTH)}

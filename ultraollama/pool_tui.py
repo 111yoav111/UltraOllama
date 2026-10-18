@@ -63,6 +63,8 @@ class PoolTUI(GateTUI, HubTUI, inherit_bindings=False):
         Binding("t", "node_tunnel", "Tunnel"),
         Binding("m", "node_tunnel_test", "Tunnel test"),
         Binding("x", "node_forget", "Forget"),
+        Binding("a", "node_pair", "Add helper"),
+        Binding("r", "node_revoke", "Revoke"),
         Binding("b", "model_benchmark", "Benchmark"),
         Binding("l", "model_pin_split", "Pin split"),
         Binding("f", "model_force_local", "Force local"),

@@ -156,6 +156,30 @@ class Admin:
             "hub_vram": sum(d.free for d in hub_gpus) // MIB * MIB,
         }
 
+    def open_pairing(self, address: Any = None) -> dict[str, Any]:
+        """Open a helper pairing window: a code to type, a link and QR with the hub key's fingerprint."""
+        from ...common.doctor import local_ip_addresses
+        from ..hub.helper_pairing import format_code, make_link
+
+        hub = self.hub
+        if hub.control is None:
+            raise AdminError("the control plane is not running (control.enabled, and a cluster token from `init`)")
+        if address is not None and (not isinstance(address, str) or not 0 < len(address) <= 253):
+            raise AdminError("address must be this hub's LAN address or hostname")
+        lan = local_ip_addresses()
+        host = address or (lan[0] if lan else "127.0.0.1")
+        p = hub.config.pairing
+        window = hub.control.pairing.open_window(ttl=p.ttl_seconds, max_attempts=p.max_attempts)
+        hub.event("helper_pairing_open", expires=int(window.expires_at))
+        port = hub.control.port or hub.config.control.port  # where it really listens
+        return {
+            "code": format_code(window.code),
+            "link": make_link(host, port, hub.fingerprint, window.secret),
+            "address": f"{host}:{port}",
+            "fingerprint": hub.fingerprint,
+            "expires_at": window.expires_at,
+        }
+
     # ----- dispatch --------------------------------------------------------------------
 
     async def dispatch(self, cmd: str, args: dict[str, Any]) -> Any:
@@ -191,6 +215,18 @@ class Admin:
             if mode not in TUNNEL_MODES:
                 raise AdminError(f"tunnel mode must be {' or '.join(TUNNEL_MODES)}")
             registry.set_tunnel_mode(node, mode)
+            return node.summary()
+        if cmd == "nodes.pair":
+            return self.open_pairing(args.get("address"))
+        if cmd == "nodes.pair_cancel":
+            if hub.control is None:
+                raise AdminError("the control plane is not running")
+            return {"cancelled": hub.control.pairing.close_window()}
+        if cmd == "nodes.revoke":
+            node = self._node(args.get("ref"))
+            if hub.control is None:
+                raise AdminError("the control plane is not running")
+            hub.control.revoke(node)
             return node.summary()
         if cmd == "nodes.tunnel_test":
             return await self.tunnel_test(self._node(args.get("ref")))

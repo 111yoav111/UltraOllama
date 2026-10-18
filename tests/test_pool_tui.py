@@ -116,3 +116,23 @@ async def test_no_widget_id_is_used_twice(tmp_path, hub_key):  # noqa: F811
             assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
     finally:
         await s.close()
+
+
+async def test_add_and_revoke_a_helper_from_the_helpers_tab(tmp_path, hub_key):  # noqa: F811
+    from ultraollama.common.tui import MessageScreen
+
+    s, state, app = await make_app(tmp_path, hub_key)
+    try:
+        async with app.run_test(size=(180, 60)) as pilot:
+            await pilot.press("2")
+            nodes = app.query_one("#node-table", DataTable)
+            assert await until(pilot, lambda: nodes.row_count == 1)
+            await pilot.press("a")
+            assert await until(pilot, lambda: isinstance(app.screen, MessageScreen))
+            assert s.hub.control.pairing.window is not None
+            await pilot.press("escape", "r")
+            assert await until(pilot, lambda: isinstance(app.screen, ConfirmScreen))
+            await pilot.press("y")
+            assert await until(pilot, lambda: s.hub.control.pairing.revoked(s.node("gamer-pc").node_id))
+    finally:
+        await s.close()

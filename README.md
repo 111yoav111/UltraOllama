@@ -132,7 +132,7 @@ Set the defaults for newly paired devices in `[limits]` in `config.toml`.
 | `0` | Settings | runtime settings |
 
 Keys act on the tab you are on: on Helpers, `p` pauses a helper and
-`k` kicks it; on Models, `b` benchmarks, `l` pins split mode, `f` forces
+`k` kicks it, `a` adds a helper (code, QR, link), `r` revokes one; on Models, `b` benchmarks, `l` pins split mode, `f` forces
 Ollama, `u` goes back to automatic; on Devices, `r` revokes, `s` suspends,
 `l` sets limits. Elsewhere `p` opens pairing. `/` filters or searches the tab
 you are on.
@@ -144,6 +144,30 @@ lifts it. `ultraollama gate lockdown on|off` does the same from a shell.
 
 `q` quits (after asking). If the TUI itself ever crashes, both parts keep
 serving headless and say so on stderr.
+
+## Adding helper PCs
+
+Instead of copying the cluster token to every helper, pair it like a device:
+
+```bash
+# on the hub (or press `a` on the Helpers tab)
+ultraollama power nodes pair            # prints a code, a QR and a link; one use, expires soon
+# on the helper
+ultraollama agent --hub 192.168.1.10:9000 --join ABCDE-FGH23   # the code ...
+ultraollama agent --join 'ultraollama-helper://192.168.1.10:9000/#fp=...&s=...'  # ... or the link
+```
+
+The code never crosses the network: both sides prove they know it with an
+HMAC bound to the hub's key fingerprint, so a machine in the middle can't relay
+it and a fake hub can't pass as the real one. On success the helper pins the
+hub's key, gets **its own token** (the hub stores only its hash) and remembers
+the hub, so later starts need no options.
+
+`ultraollama power nodes revoke <helper>` (or `r` on the Helpers tab) drops
+one helper's token, disconnects it and refuses it from then on, even with the
+cluster token, until it is paired again. Once every helper is paired, set
+`control.allow_cluster_token = false` to stop accepting the shared token at
+all. Helpers that already use the cluster token keep working unchanged.
 
 ## License
 

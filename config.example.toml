@@ -38,7 +38,7 @@ max_connections = 512
 [control]
 # The control plane helpers connect to. It listens on all interfaces so LAN
 # helpers can reach it, but drops connections from outside allowed_networks
-# before the handshake, and every helper needs the cluster token from .env.
+# before the handshake, and every helper needs the cluster token or its own paired token.
 enabled = true
 host = "0.0.0.0"
 port = 9000
@@ -50,6 +50,9 @@ handshake_timeout = 10.0
 max_nodes = 32
 # Unfinished handshakes one IP may hold open at once; more count as failures.
 max_pending_per_ip = 4
+# Helpers paired with a code or link (`ultraollama power nodes pair`) get their own token.
+# Once every helper is paired, false refuses the shared cluster token from .env.
+allow_cluster_token = true
 
 [llamacpp]
 # The llama.cpp build used for split mode (pinned and SHA-256 checked).

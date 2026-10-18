@@ -768,6 +768,47 @@ def nodes_forget(
     typer.echo("Forgotten.")
 
 
+@nodes_cli.command("pair")
+def nodes_pair(
+    config_path: Path | None = ConfigOption,
+    address: str | None = typer.Option(None, "--address", help="This hub's address as helpers reach it"),
+    cancel: bool = typer.Option(False, "--cancel", help="Close the open pairing window"),
+) -> None:
+    """Let a new helper join with a one-time code, link or QR (instead of copying the cluster token)."""
+    from ..gate import qr
+    from .agent.pinning import format_fingerprint
+
+    config_dir = load(config_path).config_dir
+    if cancel:
+        result = call(config_dir, "nodes.pair_cancel")
+        typer.echo("Pairing window closed." if result["cancelled"] else "No pairing window was open.")
+        return
+    info = call(config_dir, "nodes.pair", address=address)
+    minutes = max(1, round((info["expires_at"] - time.time()) / 60))
+    typer.echo(f"Helper pairing is open for {minutes} min, for one helper.\n")
+    typer.secho("  Pairing code:  ", nl=False)
+    typer.secho(info["code"], bold=True)
+    typer.echo(f"  On the helper: ultraollama agent --hub {safe(info['address'])} --join {info['code']}\n")
+    typer.echo(qr.render_text(info["link"]))
+    typer.echo(f"  Or the link:   ultraollama agent --join '{safe(info['link'])}'\n")
+    typer.echo(f"  Hub key (SHA-256): {format_fingerprint(info['fingerprint'])}")
+    typer.echo("  The code proves the hub's key to the helper: no fingerprint to compare by hand.")
+    typer.echo("  Wrong address? Pass --address with the one helpers reach this PC at.")
+
+
+@nodes_cli.command("revoke")
+def nodes_revoke(
+    node: str,
+    config_path: Path | None = ConfigOption,
+    yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask for confirmation"),
+) -> None:
+    """Remove a helper's access: its own token stops working and it can't rejoin until paired again."""
+    if not yes:
+        typer.confirm(f"Revoke {node}? It is disconnected and must be paired again to rejoin.", abort=True)
+    result = call(load(config_path).config_dir, "nodes.revoke", ref=node)
+    typer.echo(f"Revoked {safe(result['name'])}.")
+
+
 # ----- models --------------------------------------------------------------------------
 
 
