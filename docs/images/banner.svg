@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 236" width="1000" height="236" role="img" aria-labelledby="t d">
+  <title id="t">UltraOllama</title>
+  <desc id="d">UltraOllama: pool the PCs you already have into one Ollama, and use it securely from anywhere.</desc>
+  <style>
+    svg { --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --line: #d9d7cf; --gate: #2a78d6; --hub: #0b0b0b; --helper: #12805a; --pill: #f2f1ed; }
+    @media (prefers-color-scheme: dark) {
+      svg { --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --line: #3c3b37; --gate: #5b9ef0; --hub: #f0efec; --helper: #3cbf8c; --pill: #262624; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .name { font-size: 56px; font-weight: 750; letter-spacing: -0.02em; }
+    .tag { font-size: 19px; fill: var(--ink2); }
+    .pill { fill: var(--pill); stroke: var(--line); stroke-width: 1.5; }
+    .pt { font-size: 14px; font-weight: 600; fill: var(--ink2); }
+    .link { stroke: var(--line); stroke-width: 3; }
+  </style>
+  <rect width="1000" height="236" rx="16" style="fill: var(--surface)"/>
+  <!-- The idea in one picture: helpers linked to a hub, a device reaching it through the gate -->
+  <g transform="translate(790 112)">
+    <line class="link" x1="0" y1="0" x2="-92" y2="-44"/>
+    <line class="link" x1="0" y1="0" x2="92" y2="-44"/>
+    <line class="link" x1="0" y1="0" x2="92" y2="46"/>
+    <line class="link" x1="0" y1="0" x2="-92" y2="46" style="stroke: var(--gate); stroke-dasharray: 7 6"/>
+    <circle r="30" style="fill: var(--hub)"/>
+    <circle r="12" style="fill: var(--surface)"/>
+    <circle cx="-92" cy="-44" r="17" style="fill: var(--helper)"/>
+    <circle cx="92" cy="-44" r="17" style="fill: var(--helper)"/>
+    <circle cx="92" cy="46" r="17" style="fill: var(--helper)"/>
+    <rect x="-108" y="34" width="32" height="26" rx="7" style="fill: var(--gate)"/>
+  </g>
+  <text class="name" x="48" y="100">UltraOllama</text>
+  <text class="tag" x="50" y="136">Pool the PCs you already have into one Ollama,</text>
+  <text class="tag" x="50" y="161">and use it securely from anywhere.</text>
+  <rect class="pill" x="48" y="184" width="142" height="28" rx="14"/><text class="pt" x="119" y="203" text-anchor="middle">drop-in for Ollama</text>
+  <rect class="pill" x="200" y="184" width="118" height="28" rx="14"/><text class="pt" x="259" y="203" text-anchor="middle">never slower</text>
+  <rect class="pill" x="328" y="184" width="176" height="28" rx="14"/><text class="pt" x="416" y="203" text-anchor="middle">paired devices only</text>
+</svg>

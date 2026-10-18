@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" role="img" aria-labelledby="t d">
+  <title id="t">How UltraOllama fits together</title>
+  <desc id="d">Paired devices reach the gate over HTTPS with a device token. The gate hands requests in-process to the hub's front door on 127.0.0.1:11434, which this PC's own apps also use. The hub sends models that fit this PC to Ollama on port 11435, and models too big for it to split mode, which spreads layers over helper PCs through TLS 1.3 tunnels.</desc>
+  <style>
+    svg { --surface: #fcfcfb; --box: #f2f1ed; --line: #b9b7ae; --ink: #0b0b0b; --ink2: #52514e; --gate: #2a78d6; --gate-bg: #e8f1fc; --helper: #12805a; --helper-bg: #e6f5ee; --split: #c2511f; --split-bg: #fcede6; }
+    @media (prefers-color-scheme: dark) {
+      svg { --surface: #1a1a19; --box: #262624; --line: #5c5b55; --ink: #f0efec; --ink2: #c3c2b7; --gate: #5b9ef0; --gate-bg: #1c2a3d; --helper: #3cbf8c; --helper-bg: #17302a; --split: #f07a47; --split-bg: #3a2219; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .t { font-size: 17px; font-weight: 650; }
+    .s { font-size: 13px; fill: var(--ink2); }
+    .m { font-size: 13px; fill: var(--ink2); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .lab { font-size: 12px; fill: var(--ink2); font-weight: 600; }
+    .zone { font-size: 12px; fill: var(--ink2); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+    .box { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+    .gate { fill: var(--gate-bg); stroke: var(--gate); stroke-width: 2; }
+    .helper { fill: var(--helper-bg); stroke: var(--helper); stroke-width: 2; }
+    .split { fill: var(--split-bg); stroke: var(--split); stroke-width: 2; }
+    .zoneb { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .a { stroke: var(--ink2); stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .ag { stroke: var(--gate); stroke-width: 2.5; fill: none; marker-end: url(#arrowg); }
+    .ah { stroke: var(--helper); stroke-width: 2.5; fill: none; marker-end: url(#arrowh); }
+    .pill { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--ink2)"/></marker>
+    <marker id="arrowg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--gate)"/></marker>
+    <marker id="arrowh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--helper)"/></marker>
+  </defs>
+  <rect width="1000" height="470" rx="14" style="fill: var(--surface)"/>
+
+  <!-- Devices, anywhere -->
+  <text class="zone" x="24" y="160">Anywhere</text>
+  <rect class="box" x="20" y="172" width="150" height="160" rx="10"/>
+  <text class="t" x="36" y="198">Your devices</text>
+  <rect class="pill" x="36" y="212" width="118" height="30" rx="15"/><text class="s" x="95" y="232" text-anchor="middle">Phone</text>
+  <rect class="pill" x="36" y="250" width="118" height="30" rx="15"/><text class="s" x="95" y="270" text-anchor="middle">Laptop</text>
+  <rect class="pill" x="36" y="288" width="118" height="30" rx="15"/><text class="s" x="95" y="308" text-anchor="middle">Browser chat</text>
+
+  <!-- Hub PC zone -->
+  <rect class="zoneb" x="228" y="24" width="532" height="424" rx="14"/>
+  <text class="zone" x="246" y="50">The hub PC</text>
+
+  <!-- Apps on this PC -->
+  <rect class="box" x="470" y="66" width="270" height="64" rx="10"/>
+  <text class="t" x="486" y="92">Apps on this PC</text>
+  <text class="s" x="486" y="114">Open WebUI, scripts, ollama CLI</text>
+
+  <!-- Gate -->
+  <rect class="gate" x="246" y="196" width="160" height="104" rx="10"/>
+  <text class="t" x="262" y="222">Gate</text>
+  <text class="m" x="262" y="243">:8443 · HTTPS</text>
+  <text class="s" x="262" y="265">pairing · auth</text>
+  <text class="s" x="262" y="284">limits · bans</text>
+
+  <!-- Front door -->
+  <rect class="box" x="470" y="196" width="270" height="104" rx="10"/>
+  <text class="t" x="486" y="222">Hub front door</text>
+  <text class="m" x="486" y="243">127.0.0.1:11434</text>
+  <text class="s" x="486" y="265">looks exactly like Ollama</text>
+  <text class="s" x="486" y="284">priority queue · never slower</text>
+
+  <!-- Ollama and split mode -->
+  <rect class="box" x="470" y="354" width="125" height="74" rx="10"/>
+  <text class="t" x="486" y="380">Ollama</text>
+  <text class="m" x="486" y="401">:11435</text>
+  <text class="s" x="486" y="418">as before</text>
+  <rect class="split" x="615" y="354" width="125" height="74" rx="10"/>
+  <text class="t" x="631" y="380">Split mode</text>
+  <text class="s" x="631" y="401">llama-server</text>
+  <text class="s" x="631" y="418">layers spread</text>
+
+  <!-- Helpers zone -->
+  <rect class="zoneb" x="818" y="150" width="166" height="298" rx="14"/>
+  <text class="zone" x="832" y="176">Helper PCs · LAN</text>
+  <rect class="helper" x="832" y="196" width="138" height="70" rx="10"/>
+  <text class="t" x="846" y="222">Helper 1</text>
+  <text class="s" x="846" y="245">GPU and/or RAM</text>
+  <rect class="helper" x="832" y="290" width="138" height="70" rx="10"/>
+  <text class="t" x="846" y="316">Helper 2</text>
+  <text class="s" x="846" y="339">GPU and/or RAM</text>
+  <text class="s" x="901" y="400" text-anchor="middle">any number:</text>
+  <text class="s" x="901" y="418" text-anchor="middle">desktops, laptops</text>
+
+  <!-- Arrows -->
+  <path class="ag" d="M170,252 H240"/>
+  <text class="lab" x="206" y="226" text-anchor="middle">HTTPS +</text>
+  <text class="lab" x="206" y="241" text-anchor="middle">token</text>
+  <path class="ag" d="M406,248 H464"/>
+  <text class="lab" x="436" y="241" text-anchor="middle" style="font-size:11px">in-process</text>
+  <path class="a" d="M605,130 V190"/>
+  <path class="a" d="M532,300 V348"/>
+  <text class="lab" x="540" y="330">fits</text>
+  <path class="a" d="M677,300 V348"/>
+  <text class="lab" x="685" y="330">too big</text>
+  <path class="ah" d="M740,380 C790,380 786,231 826,231"/>
+  <path class="ah" d="M740,392 C790,392 786,325 826,325"/>
+  <text class="lab" x="789" y="440" text-anchor="middle" style="fill: var(--helper)">TLS 1.3</text>
+</svg>

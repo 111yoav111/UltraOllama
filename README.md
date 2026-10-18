@@ -1,39 +1,59 @@
-# UltraOllama
+<p align="center">
+  <img src="docs/images/banner.svg" alt="UltraOllama: pool the PCs you already have into one Ollama, and use it securely from anywhere" width="900">
+</p>
 
-[![CI](https://github.com/111yoav111/UltraOllama/actions/workflows/ci.yml/badge.svg)](https://github.com/111yoav111/UltraOllama/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
-![Ollama compatible](https://img.shields.io/badge/Ollama-drop--in-black.svg)
-![Linux · macOS · Windows](https://img.shields.io/badge/os-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-lightgrey.svg)
+<p align="center">
+  <a href="https://github.com/111yoav111/UltraOllama/actions/workflows/ci.yml"><img src="https://github.com/111yoav111/UltraOllama/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/Ollama-drop--in-black.svg" alt="Ollama compatible">
+  <img src="https://img.shields.io/badge/os-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-lightgrey.svg" alt="Linux, macOS, Windows">
+</p>
 
-**Pool the PCs you already have into one Ollama, and use it securely from
-your phone, laptop or browser, anywhere.**
+Your laptop can't hold a 14 GB model. Your desktop's GPU can. **UltraOllama
+puts them together**: the model's layers are spread over the PCs on your
+network, and your apps keep talking to Ollama as if nothing changed. Away from
+home, your paired phone and laptop reach the whole pool through one
+authenticated door, and Ollama itself is never on the internet.
 
-Your laptop can't hold a 14 GB model. Your desktop's GPU can. UltraOllama puts
-them together: the model's layers are spread over the PCs on your network, and
-your apps keep talking to Ollama as if nothing changed. Away from home, your
-paired devices reach the whole pool through one authenticated door, and Ollama
-itself is never on the internet.
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Paired devices reach the gate over HTTPS with a device token; the gate hands requests in-process to the hub's front door on 127.0.0.1:11434, which this PC's apps also use. Models that fit go to Ollama; models too big go to split mode, spread over helper PCs through TLS 1.3." width="900">
+</p>
 
-| Real run: gpt-oss 20B (a 13.8 GB build) on a laptop with 7.4 GB of RAM | Speed |
-|---|---|
-| The laptop alone (Ollama would read the model from disk) | ~0.3 tok/s (estimated) |
-| **The laptop + a desktop's RTX 3060, over Wi-Fi** | **5.7 tok/s: ~17x faster** |
+## Get started in three commands
 
-Measured on real hardware; see [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) and
-[`docs/FIELD_TEST.md`](docs/FIELD_TEST.md).
-
-```text
- Phone, laptop, browser                     Open WebUI, scripts, the ollama CLI
- (paired devices, anywhere)                 (on this PC)
-        │ HTTPS + device token                      │
-        ▼                                           ▼
- Gate (:8443) ── pairing, auth, limits ──►  Hub front door (127.0.0.1:11434, looks exactly like Ollama)
-                  in-process, no network      ├─ the model fits this PC?  ──► Ollama (127.0.0.1:11435), as before
-                                              └─ too big?                 ──► split mode: llama-server on the hub
-                                                                                ├══ TLS 1.3 ══► Helper 1: GPU and/or RAM
-                                                                                └══ TLS 1.3 ══► Helper 2: GPU and/or RAM
+```bash
+pipx install git+https://github.com/111yoav111/UltraOllama   # on every PC
+uo setup                                                      # once, on the PC with Ollama
+uo serve                                                      # run it
 ```
+
+That's the hub: your apps keep using `http://127.0.0.1:11434`, and models too
+big for this PC get split across helpers once you add some. Then, whenever you
+like:
+
+| To ... | Run |
+|---|---|
+| add a helper PC | `uo pair --helper` on the hub, then `uo join <code> --hub <hub address>` on the helper |
+| use your models from your phone or laptop | `uo setup --remote` once and restart `uo serve`, then `uo pair` and scan the QR code |
+| see what is going on | `uo status` |
+| check the setup (with a fix for every problem) | `uo doctor` |
+| see everything paired, and revoke anything | `uo devices list`, `uo devices revoke <name>` |
+| see which models your PCs can run, and how fast | `uo power models suggest` |
+
+`uo` is short for `ultraollama`; both work everywhere. Step-by-step details are
+in the [Quick start](#quick-start).
+
+## Never slower, measured
+
+<p align="center">
+  <img src="docs/images/benchmarks.svg" alt="Measured speeds. A model too big for one PC (gpt-oss 20B, 13.8 GB, on a laptop with 7.4 GB of RAM): about 0.3 tokens/s alone (estimated, read from disk), 5.7 tokens/s with a desktop's RTX 3060 over Wi-Fi, 17 times faster; the hub uses split mode. A model that already fits (a 30B MoE in the hub's GPU and RAM): 21-26 tokens/s on Ollama alone, 8-10 split with a 2-core Wi-Fi laptop; the hub measured this and kept Ollama." width="900">
+</p>
+
+The hub benchmarks every model it could split and uses split mode only when it
+measured it faster, or when Ollama can't run the model at all. Numbers and
+methods: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md),
+[`docs/FIELD_TEST.md`](docs/FIELD_TEST.md).
 
 UltraOllama is the merge of two projects, with their full history:
 [OllamaGate](https://github.com/111yoav111/OllamaGate) (the secure remote
@@ -42,6 +62,7 @@ Coming from either? See [Upgrading](#upgrading-from-ollamagate-or-ollamapower).
 
 ## Contents
 
+- [Get started in three commands](#get-started-in-three-commands)
 - [Why](#why)
 - [Features](#features)
 - [What it can and can't do](#what-it-can-and-cant-do)
@@ -201,15 +222,17 @@ Check it worked with `ultraollama version`.
 ### 2. The hub (the PC with Ollama)
 
 ```bash
-ultraollama power init       # creates the config dir, a cluster token, config.toml
-ultraollama power setup      # moves Ollama to port 11435 and opens port 9000 to your LAN
-ultraollama power doctor     # checks everything
-ultraollama serve            # start it (terminal UI; --no-tui for plain logs)
+uo setup     # config, cluster token and hub key; moves Ollama to port 11435; opens port 9000 to your LAN; checks it all
+uo serve     # start it (terminal UI; --no-tui for plain logs)
 ```
 
-UltraOllama takes Ollama's usual port (11434), so your apps keep working
-unchanged, and Ollama moves next door to 11435. `setup` explains what it will
-do, shows each command and asks first; `--print` only shows them.
+`uo setup` is `ultraollama power init`, `ultraollama power setup` and
+`uo doctor` in one go, and asks whether you also want remote access (you can
+say no and run `uo setup --remote` later). UltraOllama takes Ollama's usual
+port (11434), so your apps keep working unchanged, and Ollama moves next door
+to 11435. Setup explains what it will do, shows each command and asks first;
+`ultraollama power setup --print` only shows them. Skipped `uo setup`? The first
+`uo serve` creates the config, token and key by itself.
 
 **Is `sudo` safe here?** UltraOllama itself never runs as root (it refuses to).
 `setup` and `uninstall` call `sudo` only for a few fixed commands, never through a
@@ -242,18 +265,18 @@ and allow incoming TCP port **9000** when the firewall asks on the first run
 On the hub, open a pairing window (or press `a` on the Helpers tab):
 
 ```bash
-ultraollama power nodes pair
+uo pair --helper       # = ultraollama power nodes pair
 ```
 
 It prints a one-time code, a QR code and a link. On the helper:
 
 ```bash
-ultraollama agent --hub 192.168.1.10:9000 --join ABCDE-FGH23   # the hub's LAN address and the code
+uo join ABCDE-FGH23 --hub 192.168.1.10    # the code and the hub's LAN address (= ultraollama agent --join ...)
 ```
 
 The code proves the hub's key to the helper, so there is no fingerprint to
 compare by hand. The helper gets a token of its own, remembers the hub, and
-next time starts with a plain `ultraollama agent`. It appears on the hub's
+next time starts with a plain `uo agent`. It appears on the hub's
 Helpers tab, downloads its llama.cpp build once (about 30 MB) and then waits to
 be used. The older way, copying the cluster token, still works; see
 [Adding helper PCs](#adding-helper-pcs).
@@ -272,8 +295,14 @@ ultraollama agent rules --allow-cpu
 
 ### 4. Your devices, from anywhere (optional)
 
-The gate is off until you turn it on. In the hub's `config.toml` (see
-[Configuration](#configuration) for where it is):
+The gate is off until you turn it on:
+
+```bash
+uo setup --remote      # turns the gate on (and Tailscale, if it is installed)
+```
+
+or by hand, in the hub's `config.toml` (see [Configuration](#configuration)
+for where it is):
 
 ```toml
 [gate]
@@ -283,10 +312,10 @@ enabled = true
 mode = "tailscale"     # the easiest: no router ports, and a real certificate
 ```
 
-Restart `ultraollama serve`. Then press `p` in the TUI, or run
-`ultraollama gate pair` in another terminal, and scan the QR code, open the
-link, or type the code on your device. See [Network access](#network-access)
-for the other modes, and `ultraollama gate doctor` to check the setup.
+Restart `uo serve`. Then press `p` in the TUI, or run `uo pair` in another
+terminal, and scan the QR code, open the link, or type the code on your device.
+See [Network access](#network-access) for the other modes; `uo doctor` checks
+the gate's setup too.
 
 ### 5. Use it
 
@@ -296,11 +325,11 @@ their token, or the browser chat at `/app`. To see what your PCs can now run
 together:
 
 ```bash
-ultraollama power models suggest
+uo power models suggest
 ```
 
 A model too big for the hub alone is split across the PCs on its first
-request. `ultraollama power status` on the hub shows what is happening.
+request. `uo status` on the hub shows what is happening.
 
 ### Starting it from a source checkout
 
@@ -341,6 +370,7 @@ names. Uninstalling a package never touches its config directory.
 | `ollamapower hub` | `ultraollama serve` | or `ultraollama power hub`, as before |
 | - | `ultraollama serve` with `gate.enabled` | the hub and the gate in one process |
 | - | `ultraollama devices ...` | one list of devices and helpers |
+| - | `uo setup`, `uo pair`, `uo join`, `uo status`, `uo doctor` | the everyday shortcuts; `uo` is short for `ultraollama` |
 | - | `ultraollama config migrate` | one config dir for both |
 
 `ollamagate`, `ollamapower` and `python -m ollamagate` keep working as
@@ -1340,7 +1370,7 @@ Lock files are generated with
 
 Layout: `ultraollama/gate/` (the gate), `ultraollama/power/` (the hub and the
 helper agent), `ultraollama/common/` (what both use), and at the top
-`serve.py`, `pool_tui.py`, `identities.py` and the one `config.py`.
+`serve.py`, `pool_tui.py`, `identities.py`, `easy.py` (the `uo` shortcuts) and the one `config.py`. `scripts/readme_chart.py` redraws the README's chart.
 
 Project docs: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) (real measurements),
 [`docs/FIELD_TEST.md`](docs/FIELD_TEST.md) (the first two-PC run: what broke,

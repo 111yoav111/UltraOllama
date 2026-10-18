@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" height="300" role="img" aria-labelledby="t d">
+<title id="t">Measured speeds: pooling where it helps, Ollama where it does not</title>
+<desc id="d">Left: gpt-oss 20B, a 13.8 GB build, on a laptop with 7.4 GB of RAM. The laptop alone would page the model from disk at about 0.3 tokens per second (estimated); with a desktop RTX 3060 helping over Wi-Fi it ran at 5.7 tokens per second, about 17 times faster, so the hub uses split mode. Right: a 30B MoE model that fits the hub's GPU plus RAM ran at 21 to 26 tokens per second on Ollama alone and 8 to 10 split with a 2-core laptop helper on Wi-Fi; the hub measured this and kept Ollama.</desc>
+<style>
+  svg { --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #77766f;
+        --grid: #e4e3dd; --use: #2a78d6; --alt: #b4b2a9; }
+  @media (prefers-color-scheme: dark) {
+    svg { --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #9a998f;
+          --grid: #33332f; --use: #3987e5; --alt: #6b6a63; }
+  }
+  text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  .t { font-size: 17px; font-weight: 650; }
+  .s { font-size: 12.5px; fill: var(--ink2); }
+  .row { font-size: 13.5px; font-weight: 600; }
+  .val { font-size: 13.5px; font-weight: 650; }
+  .tick { font-size: 11.5px; fill: var(--muted); }
+  .note { font-size: 13px; fill: var(--ink2); font-style: italic; }
+  .leg { font-size: 12.5px; fill: var(--ink2); }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .use { fill: var(--use); }
+  .alt { fill: var(--alt); }
+  .range { opacity: .45; }
+</style>
+<rect width="1000" height="300" rx="14" style="fill: var(--surface)"/>
+<text class="t" x="28" y="44">A model too big for one PC</text>
+<text class="s" x="28" y="66">gpt-oss 20B (13.8 GB) on a laptop with 7.4 GB of RAM</text>
+<line class="grid" x1="224.0" y1="88" x2="224.0" y2="194"/>
+<text class="tick" x="224.0" y="212" text-anchor="middle">0</text>
+<line class="grid" x1="290.7" y1="88" x2="290.7" y2="194"/>
+<text class="tick" x="290.7" y="212" text-anchor="middle">2</text>
+<line class="grid" x1="357.3" y1="88" x2="357.3" y2="194"/>
+<text class="tick" x="357.3" y="212" text-anchor="middle">4</text>
+<line class="grid" x1="424.0" y1="88" x2="424.0" y2="194"/>
+<text class="tick" x="424.0" y="212" text-anchor="middle">6</text>
+<text class="tick" x="436" y="212">tokens/s</text>
+<text class="row" x="28" y="110">Laptop alone</text>
+<text class="s" x="28" y="126">pages from disk (estimated)</text>
+<path class="alt" d="M224.0,98 H230.0 Q234.0,98 234.0,102 V120 Q234.0,124 230.0,124 H224.0 Z"/>
+<text class="val" x="242.0" y="116">~0.3</text>
+<text class="row" x="28" y="162">+ a desktop's RTX 3060</text>
+<text class="s" x="28" y="178">over Wi-Fi, split mode</text>
+<path class="use" d="M224.0,150 H410.0 Q414.0,150 414.0,154 V172 Q414.0,176 410.0,176 H224.0 Z"/>
+<text class="val" x="422.0" y="168">5.7  (17x)</text>
+<text class="note" x="28" y="244">Split mode wins: the hub uses it.</text>
+<text class="t" x="528" y="44">A model that already fits</text>
+<text class="s" x="528" y="66">30B MoE in the hub's GPU + RAM, one 2-core helper on Wi-Fi</text>
+<line class="grid" x1="724.0" y1="88" x2="724.0" y2="194"/>
+<text class="tick" x="724.0" y="212" text-anchor="middle">0</text>
+<line class="grid" x1="790.7" y1="88" x2="790.7" y2="194"/>
+<text class="tick" x="790.7" y="212" text-anchor="middle">10</text>
+<line class="grid" x1="857.3" y1="88" x2="857.3" y2="194"/>
+<text class="tick" x="857.3" y="212" text-anchor="middle">20</text>
+<line class="grid" x1="924.0" y1="88" x2="924.0" y2="194"/>
+<text class="tick" x="924.0" y="212" text-anchor="middle">30</text>
+<text class="tick" x="936" y="212">tokens/s</text>
+<text class="row" x="528" y="110">Ollama alone</text>
+<text class="s" x="528" y="126">the hub's GPU + RAM</text>
+<path class="use range" d="M866.0,98 H893.3 Q897.3,98 897.3,102 V120 Q897.3,124 893.3,124 H866.0 Z"/>
+<rect class="use" x="724.0" y="98" width="140.0" height="26"/>
+<text class="val" x="905.3" y="116">21-26</text>
+<text class="row" x="528" y="162">Split mode</text>
+<text class="s" x="528" y="178">+ the laptop helper</text>
+<path class="alt range" d="M779.3,150 H786.7 Q790.7,150 790.7,154 V172 Q790.7,176 786.7,176 H779.3 Z"/>
+<rect class="alt" x="724.0" y="150" width="53.3" height="26"/>
+<text class="val" x="798.7" y="168">8-10</text>
+<text class="note" x="528" y="244">Split mode is slower: the hub measured it and kept Ollama.</text>
+<rect class="use" x="28" y="274" width="12" height="12" rx="3"/>
+<text class="leg" x="46" y="284">what the hub uses</text>
+<rect class="alt" x="180" y="274" width="12" height="12" rx="3"/>
+<text class="leg" x="198" y="284">the alternative it measured</text>
+<text class="leg" x="972" y="284" text-anchor="end">Measured on real hardware (ranges: 2-3 runs). Details: docs/BENCHMARKS.md</text>
+</svg>
