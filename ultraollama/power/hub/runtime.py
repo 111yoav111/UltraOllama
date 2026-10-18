@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 
 from ...common.ollama_client import OllamaStatus, human_bytes, probe
+from ...common.proxy import GenerationStats
 from .. import __version__
 from ..config import Config, is_loopback_host
 from ..eventlog import EventLog, NullEventLog
@@ -70,17 +71,6 @@ class ActiveStream:
     def kill(self, reason: str) -> None:
         self.kill_reason = reason
         self.killed.set()
-
-
-@dataclass
-class GenerationStats:
-    """Timings Ollama reports in the final chunk of a native-API generation."""
-
-    prompt_tokens: int = 0
-    gen_tokens: int = 0
-    prompt_tps: float = 0.0
-    gen_tps: float = 0.0
-    at: float = field(default_factory=time.time)
 
 
 class Hub:

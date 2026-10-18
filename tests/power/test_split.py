@@ -279,6 +279,25 @@ def test_modelfile_system_parameters_and_messages_apply(cluster, client):
     assert sent["temperature"] == 0.2 and sent["stop"] == ["<end>"]
 
 
+def test_client_credentials_never_reach_llama_server(cluster, client):
+    # A device token (bearer, the gate's session cookie and CSRF header) must stop at the hub:
+    # llama-server only ever sees the hub's own per-session key.
+    c = cluster
+    c.admin("models.plan", model="tiny", ctx=512)
+    token = "og_device-token-that-must-stay-at-the-door"
+    leak = {"Authorization": f"Bearer {token}", "Cookie": f"__Host-og_session={token}", "X-OllamaGate-CSRF": token}
+    r = client.post(
+        c.url + "/api/chat",
+        headers=leak,
+        json={"model": "tiny", "messages": [{"role": "user", "content": "hi"}], "stream": False},
+    )
+    assert r.status_code == 200 and r.json()["message"]["content"] == "Hello from split"
+    sent = json.loads((c.hub_bin / "last_request.json").read_text())
+    assert token not in json.dumps(sent)
+    assert sent["headers"]["authorization"] != f"Bearer {token}"
+    assert "cookie" not in sent["headers"] and "x-ollamagate-csrf" not in sent["headers"]
+
+
 def test_a_prompt_longer_than_the_context_drops_the_oldest_messages(cluster, client):
     c = cluster
     c.admin("models.plan", model="tiny", ctx=512)

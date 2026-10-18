@@ -5,7 +5,8 @@ program names. They answer ``--version`` (the pinned build) and
 ``--list-devices`` like llama.cpp does, and:
 
 * the fake rpc-server listens where it's told and echoes bytes back;
-* the fake llama-server records its arguments to ``args.json``, checks it can
+* the fake llama-server records its arguments to ``args.json`` and the last
+  generation request (path, body, headers) to ``last_request.json``, checks it can
   reach every ``--rpc`` endpoint (an echo round trip through the agent's
   relay), then serves ``/health`` and an OpenAI-style streaming
   ``/v1/chat/completions`` with llama-server's ``timings``; a prompt as long
@@ -92,7 +93,8 @@ class H(BaseHTTPRequestHandler):
                 reply = {"content": "".join(chr(t) for t in body["tokens"])}
             self.send_response(200); self.send_header("content-type", "application/json"); self.end_headers()
             self.wfile.write(json.dumps(reply).encode()); return
-        (HERE / "last_request.json").write_text(json.dumps({"path": self.path, "body": body}))
+        headers = {k.lower(): v for k, v in self.headers.items()}
+        (HERE / "last_request.json").write_text(json.dumps({"path": self.path, "body": body, "headers": headers}))
         n_prompt = len(render(body["messages"])) if body.get("messages") else len(str(body.get("prompt", "")))
         if n_prompt >= CTX:
             self.send_response(400); self.send_header("content-type", "application/json"); self.end_headers()

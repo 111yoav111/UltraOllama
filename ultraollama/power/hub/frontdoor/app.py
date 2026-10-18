@@ -251,7 +251,7 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
         inference = method == "POST" and path in INFERENCE_ENDPOINTS
         tap = GenerationTap() if path in TIMED_ENDPOINTS else None
 
-        def finish(outcome: str, status: int) -> None:
+        def finish(outcome: str, status: int, bytes_out: int = 0) -> None:
             hub.gate.release(ticket)  # no-op if no slot was granted
             if tap is not None and status < 400:
                 stats = tap.close()
@@ -316,7 +316,7 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                     released = True
                     hub.split.release(session)
 
-            def done(outcome: str, status: int) -> None:
+            def done(outcome: str, status: int, bytes_out: int = 0) -> None:
                 release()
                 cut_off = transform is not None and transform.truncated
                 if (outcome == "upstream_error" or cut_off) and not strict:
