@@ -21,9 +21,9 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..common.textsafe import safe_text
 from .bans import BanList
 from .ratelimit import RateLimiter, client_key
-from .textsafe import safe_text
 
 log = logging.getLogger("ollamagate.state")
 

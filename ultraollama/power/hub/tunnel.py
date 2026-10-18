@@ -25,7 +25,8 @@ import statistics
 import time
 from typing import Any
 
-from ..aio import wait_for
+from ...common.aio import wait_for
+from ...common.netsock import listen_socket
 from ..core.tunnel import (
     TLS_HANDSHAKE_TIMEOUT,
     TunnelError,
@@ -36,7 +37,6 @@ from ..core.tunnel import (
     same_user_on_loopback,
     splice,
 )
-from ..netsock import listen_socket
 
 log = logging.getLogger("ollamapower.tunnel")
 

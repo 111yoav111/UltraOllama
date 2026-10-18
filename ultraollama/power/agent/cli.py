@@ -19,9 +19,9 @@ from typing import Any
 
 import typer
 
+from ...common.textsafe import safe
 from ..cli_common import Lines, call, configure_logging, gb, refuse_root, show, stop_like_ctrl_c, ts
 from ..config import ConfigError, default_config_dir
-from ..textsafe import safe
 
 agent_cli = typer.Typer(help="Run this PC as a helper, or control the running helper")
 RUN_DIR = "agent-run"

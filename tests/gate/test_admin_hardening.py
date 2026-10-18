@@ -12,6 +12,7 @@ import time
 import pytest
 from typer.testing import CliRunner
 
+from ultraollama.common.textsafe import safe_text
 from ultraollama.gate.__main__ import cli
 from ultraollama.gate.admin import ipc
 from ultraollama.gate.admin.ipc import AdminError
@@ -20,7 +21,6 @@ from ultraollama.gate.config import Config
 from ultraollama.gate.ratelimit import client_key
 from ultraollama.gate.server import auth, pairing
 from ultraollama.gate.state import DeviceStatus, State
-from ultraollama.gate.textsafe import safe_text
 
 from .test_admin import admin_gate  # noqa: F401 - fixture
 from .test_proxy_stream import bearer

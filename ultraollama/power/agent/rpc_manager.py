@@ -39,12 +39,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..aio import reap, wait_for
+from ...common.aio import reap, wait_for
+from ...common.textsafe import safe_text
 from ..childproc import spawn
 from ..core.tunnel import TunnelError, TunnelIdentity, cert_fingerprint, check_cert_pem
 from ..llamacpp.binaries import Device, LlamaCpp, llamacpp_env, telemetry_indexes
 from ..llamacpp.manager import LlamaCppUnavailable, ensure
-from ..textsafe import safe_text
 from .config import AgentConfig, LendingRules
 from .tunnel import EchoTarget, HelperRelay
 

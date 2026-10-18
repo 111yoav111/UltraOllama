@@ -9,8 +9,8 @@ import sys
 import pytest
 from typer.testing import CliRunner
 
+from ultraollama.common.netsock import address_in_use, listen_socket
 from ultraollama.power.__main__ import cli
-from ultraollama.power.netsock import address_in_use, listen_socket
 
 
 def test_listen_socket_accepts_connections():

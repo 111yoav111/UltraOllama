@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from ..aio import wait_for
-from ..textsafe import safe_text
+from ...common.aio import wait_for
+from ...common.textsafe import safe_text
 from .plans import KEY_VERSION, TRANSIENT
 
 if TYPE_CHECKING:

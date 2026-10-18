@@ -28,8 +28,8 @@ import socket
 import ssl
 import time
 
+from ...common.netsock import listen_socket
 from ..core.tunnel import TLS_HANDSHAKE_TIMEOUT, TunnelError, check_peer, splice
-from ..netsock import listen_socket
 
 log = logging.getLogger("ollamapower.agent.tunnel")
 

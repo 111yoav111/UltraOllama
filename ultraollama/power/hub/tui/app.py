@@ -22,10 +22,10 @@ from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Footer, Header, Input, Sparkline, Static, TabbedContent, TabPane
 
+from ....common.textsafe import safe
 from ...admin.ipc import AdminError
 from ...admin.service import Admin
 from ...cli_common import control_text, tunnel_test_lines
-from ...textsafe import safe
 from ...tui.widgets import (
     STATUS_DOT,
     ConfirmScreen,

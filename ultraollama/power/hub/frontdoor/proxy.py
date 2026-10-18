@@ -26,7 +26,7 @@ import httpx
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
-from ...aio import wait_for
+from ....common.aio import wait_for
 from ..runtime import ActiveStream, GenerationStats
 
 log = logging.getLogger("ollamapower.proxy")

@@ -42,11 +42,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.requests import ClientDisconnect
 
-from ...aio import reap, wait_for
+from ....common.aio import reap, wait_for
+from ....common.textsafe import safe_text
 from ...config import is_loopback_host
 from ...scheduling.request_queue import QueueFull, Ticket
 from ...scheduling.task_pool import TaskPriority
-from ...textsafe import safe_text
 from ..benchmark import BENCH_HEADER, CTX_HEADER, ENGINE_HEADER, HELPERS_HEADER, SPLIT_VARIANTS, VARIANT_HEADER
 from ..engines.split import ENGINE_SPLIT, SplitUnavailable
 from ..engines.translate import (

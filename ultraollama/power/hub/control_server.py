@@ -41,8 +41,8 @@ from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from ...common.aio import wait_for
 from .. import __version__
-from ..aio import wait_for
 from ..config import ControlConfig
 from ..core import protocol
 from ..core.auth import check_token

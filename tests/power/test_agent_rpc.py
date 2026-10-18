@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
+from ultraollama.common.aio import wait_for
 from ultraollama.power.agent.client import AgentClient
 from ultraollama.power.agent.config import AgentConfig
 from ultraollama.power.agent.lending import Decision
 from ultraollama.power.agent.rpc_manager import RpcRefused
-from ultraollama.power.aio import wait_for
 from ultraollama.power.core.tunnel import TunnelIdentity
 
 HUB_CERT = TunnelIdentity.generate("hub").cert_pem

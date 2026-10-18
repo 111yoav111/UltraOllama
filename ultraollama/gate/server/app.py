@@ -21,9 +21,9 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from ...common.textsafe import safe_text
 from ..config import Config
 from ..state import RequestLogEntry, State
-from ..textsafe import safe_text
 from . import auth, pairing
 from .app_routes import register_app_routes
 from .body import BodyTooLarge, read_body_limited

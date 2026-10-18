@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from .textsafe import safe_text
+from ..common.textsafe import safe_text
 
 
 @dataclass

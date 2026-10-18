@@ -20,8 +20,8 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Footer, Header, Input, Label, Static
 
+from ....common.textsafe import safe
 from ...admin.ipc import AdminError
-from ...textsafe import safe
 from ...tui.widgets import ConfirmScreen, ago, bar, fingerprint_text, gib, t, ts
 from ..client import AgentClient, AgentStopped
 from ..pinning import format_fingerprint

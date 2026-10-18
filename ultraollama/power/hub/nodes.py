@@ -18,9 +18,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...common.textsafe import safe_text
 from ..core.channel import Channel
 from ..state import StateStore
-from ..textsafe import safe_text
 
 HISTORY_SAMPLES = 300  # 10 minutes of 2-second heartbeats, for sparklines
 NET_TEST_HISTORY = 20

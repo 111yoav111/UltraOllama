@@ -26,9 +26,9 @@ from typing import Any
 
 import httpx
 
+from ..common.textsafe import safe_text
 from .config import NotifyConfig
 from .state import AuditEntry, State
-from .textsafe import safe_text
 
 log = logging.getLogger("ollamagate.notify")
 

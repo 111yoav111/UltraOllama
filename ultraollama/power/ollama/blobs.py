@@ -26,8 +26,8 @@ from typing import Any
 
 import httpx
 
+from ...common.textsafe import safe_text
 from ..llamacpp.archs import architecture_problem
-from ..textsafe import safe_text
 from .client import PROBE_HEADERS
 from .gguf import GGUFError, GGUFInfo, read_gguf
 

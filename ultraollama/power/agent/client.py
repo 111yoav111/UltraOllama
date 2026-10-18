@@ -31,14 +31,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...common.aio import reap, wait_for
+from ...common.textsafe import safe_text
 from .. import __version__
-from ..aio import reap, wait_for
 from ..core import protocol
 from ..core.channel import Channel
 from ..core.encrypt_layer import CryptoError, SessionCrypto
 from ..files import write_private
 from ..telemetry import Telemetry, network_info
-from ..textsafe import safe_text
 from .config import AgentConfig, LendingRules, load_agent_config, save_agent_config
 from .lending import TUNNEL_QUIET, LendingGuard
 from .pinning import KnownHubs, format_fingerprint, hub_entry, normalize_fingerprint

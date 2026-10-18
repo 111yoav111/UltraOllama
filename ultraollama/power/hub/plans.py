@@ -51,11 +51,11 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from ..aio import reap
+from ...common.aio import reap
+from ...common.textsafe import safe_text
 from ..llamacpp.install import Pins
 from ..ollama.blobs import ModelUnavailable, resolve
 from ..ollama.gguf import GGUFInfo
-from ..textsafe import safe_text
 from .planner import fits_hub_memory, fits_on_hub, hub_need, predict_local
 
 if TYPE_CHECKING:

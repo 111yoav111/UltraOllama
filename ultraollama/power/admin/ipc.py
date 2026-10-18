@@ -39,9 +39,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..aio import wait_for
+from ...common.aio import wait_for
+from ...common.netsock import listen_socket
 from ..files import private_dir, write_private
-from ..netsock import listen_socket
 
 log = logging.getLogger("ollamapower.admin")
 

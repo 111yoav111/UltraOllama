@@ -16,8 +16,8 @@ from typing import Any
 
 import typer
 
+from ..common.textsafe import safe
 from .config import Config, ConfigError, load_config
-from .textsafe import safe
 
 cli = typer.Typer(add_completion=False, no_args_is_help=True, help="OllamaGate - secure pairing proxy for Ollama")
 devices_cli = typer.Typer(no_args_is_help=True, help="Manage paired devices")

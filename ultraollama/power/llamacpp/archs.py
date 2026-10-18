@@ -16,7 +16,7 @@ list is checked again on every llama.cpp update.
 
 from __future__ import annotations
 
-from ..textsafe import safe_text
+from ...common.textsafe import safe_text
 
 BUILD = 11347
 

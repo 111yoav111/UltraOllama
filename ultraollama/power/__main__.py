@@ -22,6 +22,7 @@ from typing import Any
 
 import typer
 
+from ..common.textsafe import safe
 from . import __version__
 from .agent.cli import agent_cli
 from .cli_common import (
@@ -39,7 +40,6 @@ from .cli_common import (
     ts,
     tunnel_test_lines,
 )
-from .textsafe import safe
 
 cli = typer.Typer(add_completion=False, no_args_is_help=True, help="OllamaPower - cluster-boosted Ollama")
 nodes_cli = typer.Typer(no_args_is_help=True, help="Helpers known to the hub")
@@ -275,6 +275,7 @@ def hub(
     ),
 ) -> None:
     """Run the hub: the Ollama-compatible front door, the queue, the control plane and the TUI."""
+    from ..common.netsock import address_in_use, listen_socket
     from .admin.ipc import start_control_server
     from .admin.service import Admin
     from .agent.pinning import format_fingerprint
@@ -285,7 +286,6 @@ def hub(
     from .hub.frontdoor.app import create_app
     from .hub.frontdoor.server import build_server
     from .hub.runtime import Hub
-    from .netsock import address_in_use, listen_socket
     from .state import StateError, StateStore
 
     config = load(config_path)
@@ -391,7 +391,7 @@ def _control_socket(host: str, port: int) -> Any:
     """Listen for helpers. "All interfaces" means IPv4 *and* IPv6 where the OS allows one dual-stack socket."""
     import socket
 
-    from .netsock import listen_socket
+    from ..common.netsock import listen_socket
 
     if host in ("0.0.0.0", "::", "") and socket.has_dualstack_ipv6():
         return listen_socket("::", port, dualstack=True)

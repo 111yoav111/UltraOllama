@@ -18,7 +18,7 @@ import asyncio
 import contextlib
 from typing import Any
 
-from ..aio import wait_for
+from ...common.aio import wait_for
 from . import protocol
 from .encrypt_layer import SessionCrypto
 from .network_io import read_one_packet, send_packet

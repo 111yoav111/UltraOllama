@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from ..textsafe import safe_text
+from ...common.textsafe import safe_text
 
 PROBE_TIMEOUT = 3.0
 # Our own status polls identify themselves (visible in Ollama's logs).

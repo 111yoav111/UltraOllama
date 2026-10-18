@@ -19,7 +19,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
 
-from ..textsafe import safe
+from ...common.textsafe import safe
 
 
 def t(value: Any, style: str = "") -> Text:
