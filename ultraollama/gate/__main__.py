@@ -575,8 +575,13 @@ def devices_limits(
     max_concurrent: int | None = typer.Option(None),
     max_num_ctx: int | None = typer.Option(None, help="0 = don't clamp"),
     max_num_predict: int | None = typer.Option(None, help="0 = don't clamp"),
-    allowed_models: str | None = typer.Option(None, help='comma-separated; "" = all models'),
+    allowed_models: str | None = typer.Option(
+        None, help='comma-separated names, or @hub / @split (how the pool runs a model); "" = all models'
+    ),
     priority: str | None = typer.Option(None, help="low, normal or high"),
+    allow_split: bool | None = typer.Option(
+        None, "--allow-split/--no-allow-split", help="May use split mode (it occupies the helpers' GPUs)"
+    ),
 ) -> None:
     """Show or change a device's limits (changes last until restart)."""
     changes = {
@@ -590,6 +595,7 @@ def devices_limits(
             "max_num_predict": max_num_predict,
             "allowed_models": allowed_models,
             "priority": priority,
+            "allow_split": allow_split,
         }.items()
         if v is not None
     }

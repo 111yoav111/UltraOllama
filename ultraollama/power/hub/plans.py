@@ -312,6 +312,22 @@ class PlanBook:
             return SplitSpec(ctx=ctx, exclude=exclude)
         return None
 
+    def kind(self, model: str) -> str:
+        """``"split"`` if the pool runs ``model`` across helpers (planned, pinned or needed), else ``"hub"``.
+
+        For device policies (a device's ``@hub`` / ``@split`` classes); unlike ``route`` it changes nothing.
+        """
+        from .runtime import model_key
+
+        if not model or self.hub.state is None:
+            return "hub"
+        rec = self.record(model)
+        if rec["pin"] == "local":
+            return "hub"
+        if rec["pin"] == "split" or rec["choice"] == "split" or model_key(model) in self.too_big:
+            return "split"
+        return "hub"
+
     def local_refusal(self, model: str) -> str | None:
         """Why ``model`` must not go to plain Ollama now, or None. A model too big for this PC would
         page from disk or kill Ollama (out of memory) - for everyone using it - so unless its owner

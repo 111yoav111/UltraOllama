@@ -104,11 +104,22 @@ def normalize_model(name: str) -> str:
     return name if ":" in name.rsplit("/", 1)[-1] else name + ":latest"
 
 
-def model_allowed(limits: DeviceLimits, model: str) -> bool:
+def model_allowed(limits: DeviceLimits, model: str, hub_decides: bool = False) -> bool:
+    """May the device use ``model``? Its allowlist holds names and classes (``@hub``, ``@split``).
+
+    A class needs to know how the model runs. In one process with the hub (``hub_decides``) the
+    hub knows and checks it (``hub/frontdoor/app.py``); without a hub Ollama serves every model
+    itself, so ``@hub`` matches all of them and ``@split`` none.
+    """
     if not limits.allowed_models:
         return True
     wanted = normalize_model(model)
-    return any(normalize_model(m) == wanted for m in limits.allowed_models)
+    classes = {m.lower() for m in limits.allowed_models if m.startswith("@")}
+    if any(normalize_model(m) == wanted for m in limits.allowed_models if not m.startswith("@")):
+        return True
+    if not classes:
+        return False
+    return hub_decides or "@hub" in classes
 
 
 def _keep_alive_seconds(value: object) -> float | None:
@@ -179,7 +190,7 @@ def _registry_policy(body: bytes) -> PolicyResult:
 
 
 def apply_body_policy(
-    limits: DeviceLimits, path: str, body: bytes, remaining_tokens: int | None = None
+    limits: DeviceLimits, path: str, body: bytes, remaining_tokens: int | None = None, hub_decides: bool = False
 ) -> PolicyResult:
     """Validate and rewrite a request body according to the device's limits.
 
@@ -207,7 +218,7 @@ def apply_body_policy(
         model = data.get("name")  # older clients; Ollama falls back to it the same way
     if not isinstance(model, str) or not model or len(model) > 200:
         return PolicyResult(body, error="a model name is required")
-    if not model_allowed(limits, model):
+    if not model_allowed(limits, model, hub_decides):
         return PolicyResult(body, model=model, error="model not allowed for this device", status=403)
 
     max_predict = limits.max_num_predict
@@ -259,7 +270,7 @@ def apply_body_policy(
     return PolicyResult(json.dumps(data).encode(), model=model)
 
 
-def filter_model_list(limits: DeviceLimits, path: str, body: bytes) -> bytes:
+def filter_model_list(limits: DeviceLimits, path: str, body: bytes, hub_decides: bool = False) -> bytes:
     """Hide models the device may not use from /api/tags, /api/ps and /v1/models.
 
     Fails closed: anything that doesn't look like a model list comes back empty.
@@ -276,7 +287,7 @@ def filter_model_list(limits: DeviceLimits, path: str, body: bytes) -> bytes:
     data[list_key] = [
         m
         for m in data[list_key]
-        if isinstance(m, dict) and isinstance(m.get(name_key), str) and model_allowed(limits, m[name_key])
+        if isinstance(m, dict) and isinstance(m.get(name_key), str) and model_allowed(limits, m[name_key], hub_decides)
     ]
     return json.dumps(data).encode()
 

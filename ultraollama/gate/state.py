@@ -62,8 +62,9 @@ class DeviceLimits:
     max_concurrent: int = 2
     max_num_ctx: int = 8192
     max_num_predict: int = 4096
-    allowed_models: list[str] = field(default_factory=list)  # empty = all models
+    allowed_models: list[str] = field(default_factory=list)  # empty = all; names or @hub / @split
     priority: str = "normal"
+    allow_split: bool = False  # may use split mode (the helpers' GPUs)
 
     @classmethod
     def from_config(cls, limits: Any) -> DeviceLimits:
@@ -76,6 +77,7 @@ class DeviceLimits:
             max_num_predict=limits.max_num_predict,
             allowed_models=list(limits.allowed_models),
             priority=limits.priority,
+            allow_split=limits.allow_split,
         )
 
 

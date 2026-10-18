@@ -191,7 +191,12 @@ class SecurityHeadersMiddleware:
 
 def device_policy(device: Any, limits: Any) -> dict[str, Any]:
     """What the hub needs to know about the device a request is for (in-process only, never sent anywhere)."""
-    return {"id": device.id, "priority": limits.priority}
+    return {
+        "id": device.id,
+        "priority": limits.priority,
+        "allowed_models": list(limits.allowed_models),
+        "allow_split": limits.allow_split,
+    }
 
 
 def create_app(
@@ -377,7 +382,7 @@ def create_app(
         if kind is EndpointKind.MANAGEMENT and not device.allow_model_management:
             state.audit_noisy("endpoint_denied", ip=ip, device_id=device.id, path=path, method=method)
             return error(403, "endpoint not allowed for this device")
-        if path.startswith("/v1/models/") and not model_allowed(limits, path.removeprefix("/v1/models/")):
+        if path.startswith("/v1/models/") and not model_allowed(limits, path.removeprefix("/v1/models/"), in_process):
             return error(404, "not found")
 
         # 4. Rate, quota and concurrency limits - checked and claimed with no await in between.
@@ -475,7 +480,7 @@ def create_app(
 
             # 7. Body policy: model allowlist, num_ctx/num_predict/max_tokens clamps,
             #    keep_alive cap, and a usage chunk requested for /v1 streams.
-            policy = apply_body_policy(limits, path, body, remaining_tokens(device.id, limits))
+            policy = apply_body_policy(limits, path, body, remaining_tokens(device.id, limits), in_process)
             stream.model = safe_text(policy.model, 100) if policy.model else requested_model(body)
             if policy.error is not None:
                 if policy.status == 403:
@@ -537,7 +542,7 @@ def create_app(
                     await upstream.aclose()
                 content = scrub_response(path, upstream.status_code, raw, policy.model)
                 if upstream.status_code < 400 and path != "/api/show":
-                    content = filter_model_list(limits, path, content)
+                    content = filter_model_list(limits, path, content, in_process)
                 finish("complete", upstream.status_code, len(content))
                 return Response(content, status_code=upstream.status_code, media_type="application/json")
 

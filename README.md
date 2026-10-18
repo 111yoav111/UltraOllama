@@ -66,6 +66,37 @@ phone --HTTPS + device token--> gate (:8443) --in-process--> hub front door --> 
   listener unless you ask for one. `ultraollama config migrate` turns it on
   for a migrated OllamaGate setup.
 
+## Who may use which models
+
+Every paired device has limits (`ultraollama gate devices limits <device>`,
+or `l` on the Devices tab). Two of them are about the pool:
+
+| Limit | Default | What it does |
+|---|---|---|
+| `allow_split` | off | The device may use split mode. Split mode occupies the helpers' GPUs, so it is for devices you trust with that. |
+| `allowed_models` | all | Model names, and/or the classes `@hub` (models the hub runs on its own) and `@split` (models the pool runs across the helpers). |
+
+- **A device without `allow_split`** is served by Ollama whenever Ollama can
+  run the model. If only split mode can (the model doesn't fit this PC), or a
+  split session holds the model right now, it gets a clear 403. A device can
+  never stop someone else's split session.
+- **Classes follow the pool**: a model counts as `@split` when the hub
+  plans, pins or needs split mode for it, and `@hub` otherwise. Pinning a
+  model (`ultraollama power models pin`) moves it between classes.
+- **Model lists** (`/api/tags`, `/v1/models`, `/api/ps`) and `/api/show`
+  only show what the device may use.
+- **Without a hub** (the gate alone), Ollama serves every model itself, so
+  `@hub` matches every model and `@split` none.
+- **Priority** (`low`, `normal`, `high`) applies in the gate's queue and in
+  the hub's queue.
+
+```bash
+ultraollama gate devices limits laptop --allow-split
+ultraollama gate devices limits phone --allowed-models "@hub, llama3.1:8b" --priority low
+```
+
+Set the defaults for newly paired devices in `[limits]` in `config.toml`.
+
 ## The admin TUI
 
 `ultraollama serve` with both parts shows one window:

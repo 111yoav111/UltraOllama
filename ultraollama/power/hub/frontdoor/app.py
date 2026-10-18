@@ -33,7 +33,7 @@ import hmac
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -128,12 +128,66 @@ async def read_body_limited(request: Request, limit: int) -> bytes:
     return b"".join(chunks)
 
 
+def show_model(body: bytes) -> str:
+    """The model an /api/show body asks about ("model" wins over the older "name", as in Ollama)."""
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        return ""
+    value = data.get("model") or data.get("name") if isinstance(data, dict) else ""
+    return value if isinstance(value, str) else ""
+
+
 def requested_model(body: bytes) -> str:
     try:
         value = json.loads(body).get("model", "")
     except (ValueError, AttributeError):
         return ""
     return safe_text(value, 120) if isinstance(value, str) else ""
+
+
+NO_SPLIT = (
+    "this model runs in split mode across the helpers, which this device may not use "
+    "(the owner can allow it: ultraollama gate devices limits <device> --allow-split)"
+)
+MODEL_LISTS = {"/api/tags": ("models", "name"), "/api/ps": ("models", "name"), "/v1/models": ("data", "id")}
+MAX_LIST_BYTES = 8 * 1024 * 1024
+
+
+def _norm(name: str) -> str:
+    name = name.strip().lower()
+    return name if ":" in name.rsplit("/", 1)[-1] else name + ":latest"
+
+
+def device_may(device: dict[str, Any], model: str, kind: str) -> bool:
+    """May a gate device use ``model`` when it runs as ``kind`` ("hub" or "split")?
+
+    Split mode needs the device's allow_split. Then its allowlist decides: empty = every model,
+    otherwise a model it names, or a class (``@hub`` / ``@split``) that matches how the model runs.
+    """
+    if kind == "split" and not device.get("allow_split"):
+        return False
+    allowed = [m for m in device.get("allowed_models") or [] if isinstance(m, str)]
+    if not allowed:
+        return True
+    if any(_norm(m) == _norm(model) for m in allowed if not m.startswith("@")):
+        return True
+    return f"@{kind}" in {m.lower() for m in allowed}
+
+
+def filter_for_device(raw: bytes, path: str, usable: Callable[[str], bool]) -> bytes:
+    """A model list with only what the device may use (fails closed on anything unexpected)."""
+    list_key, name_key = MODEL_LISTS[path]
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get(list_key), list):
+        return json.dumps({list_key: []}).encode()
+    data[list_key] = [
+        m for m in data[list_key] if isinstance(m, dict) and isinstance(m.get(name_key), str) and usable(m[name_key])
+    ]
+    return json.dumps(data).encode()
 
 
 def annotate_ps(raw: bytes, extra: list[dict[str, Any]] | None = None) -> bytes:
@@ -515,6 +569,23 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                             with contextlib.suppress(Exception):
                                 await wait_for(hub.plans.facts(stream.model), 5.0)
                         spec = hub.plans.route(stream.model)
+                if device is not None:
+                    # The gate's device: its classes and split rights decide, now that we know how the model runs.
+                    split_now = spec is not None or hub.split.holds(stream.model)
+                    if split_now and not device_may(device, stream.model, "split"):
+                        # Ollama may serve it instead - unless it can't, or split mode holds it right now
+                        # (stopping a trusted device's split session for this one is not on).
+                        if (
+                            hub.split.holds(stream.model)
+                            or not device_may(device, stream.model, "hub")
+                            or hub.plans.local_refusal(stream.model)
+                        ):
+                            finish("rejected", 403)
+                            return error(path, 403, NO_SPLIT)
+                        spec = None
+                    elif not split_now and not device_may(device, stream.model, "hub"):
+                        finish("rejected", 403)
+                        return error(path, 403, "this device may not use that model")
                 if spec is not None:
                     origin = request.headers.get("origin")
                     if origin and not origin_allowed(origin, origins):
@@ -550,13 +621,47 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                 # Passthrough: stream the request body too (blob uploads can be gigabytes).
                 stream.queued_ms = 0
                 has_body = method not in ("GET", "HEAD", "OPTIONS")
+                content: Any = request.stream() if has_body else None
+                if device is not None and path == "/api/show":
+                    # A small body naming a model: a device sees details only of models it may use.
+                    try:
+                        content = await race_kill(read_body_limited(request, 64 * 1024), stream)
+                    except BodyTooLarge:
+                        finish("rejected", 413)
+                        return error(path, 413, "request body too large")
+                    shown = show_model(content)
+                    if not device_may(device, shown, hub.plans.kind(shown)):
+                        finish("rejected", 403)
+                        return error(path, 403, "this device may not use that model")
                 upstream_request = http.build_request(
                     method,
                     target,
-                    content=request.stream() if has_body else None,
+                    content=content,
                     headers=build_upstream_headers(request.headers),
                 )
                 upstream = await race_kill(http.send(upstream_request, stream=True), stream)
+
+            def usable(name: str) -> bool:
+                """Can this device use ``name``: as the pool runs it, or on Ollama when split mode is off-limits?"""
+                kind = hub.plans.kind(name)
+                if device_may(device, name, kind):
+                    return True
+                return kind == "split" and device_may(device, name, "hub") and not hub.plans.local_refusal(name)
+
+            restricted = device is not None and (device.get("allowed_models") or not device.get("allow_split"))
+            if method == "GET" and restricted and path in MODEL_LISTS and path != "/api/ps":
+                try:
+                    raw = await race_kill(upstream.aread(), stream, request.receive)
+                finally:
+                    await upstream.aclose()
+                ok = upstream.status_code == 200 and len(raw) <= MAX_LIST_BYTES
+                content = filter_for_device(raw, path, usable) if ok else raw
+                stream.bytes_out = len(content)
+                finish("complete", upstream.status_code)
+                headers = response_headers(upstream)
+                headers.pop("content-type", None)
+                media = upstream.headers.get("content-type", "application/json")
+                return Response(content, status_code=upstream.status_code, media_type=media, headers=headers)
 
             if method == "GET" and path == "/api/ps":
                 try:
@@ -565,6 +670,8 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                     await upstream.aclose()
                 ok = upstream.status_code == 200 and len(raw) <= MAX_PS_BYTES
                 content = annotate_ps(raw, hub.split.ps_entries()) if ok else raw
+                if ok and restricted:
+                    content = filter_for_device(content, path, usable)
                 stream.bytes_out = len(content)
                 finish("complete", upstream.status_code)
                 headers = response_headers(upstream)

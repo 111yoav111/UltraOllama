@@ -270,9 +270,13 @@ class LimitsConfig:
     max_concurrent: int = 2
     max_num_ctx: int = 8192
     max_num_predict: int = 4096
-    allowed_models: list[str] = field(default_factory=list)  # empty = all models
+    # Model names, or classes: "@hub" (models the hub runs on its own) and "@split" (models the
+    # pool runs across helpers). Empty = all models.
+    allowed_models: list[str] = field(default_factory=list)
     allow_model_management: bool = False
     priority: str = "normal"  # low | normal | high
+    # Split mode occupies the helpers' GPUs: only devices the owner trusts with it may use it.
+    allow_split: bool = False
 
 
 @dataclass
@@ -289,6 +293,8 @@ class BansConfig:
     max_ban_seconds: int = 7 * 86400
 
 
+# Classes a device's allowed_models may name instead of a model.
+MODEL_CLASSES = ("@hub", "@split")
 NOTIFY_EVENTS = ("pairing", "new_ip", "ban", "lockdown")
 
 
@@ -475,6 +481,9 @@ class Config:
             raise ConfigError("limits.max_concurrent must be at least 1")
         if lim.priority not in ("low", "normal", "high"):
             raise ConfigError("limits.priority must be low, normal or high")
+        bad = [m for m in lim.allowed_models if m.startswith("@") and m.lower() not in MODEL_CLASSES]
+        if bad:
+            raise ConfigError(f"limits.allowed_models: unknown class {bad[0]!r}; classes are @hub and @split")
         if self.tls.mode not in ("self-signed", "files", "off"):
             raise ConfigError(f"tls.mode must be self-signed, files or off (got {self.tls.mode!r})")
         if self.tls.mode == "files" and not (self.tls.cert_file and self.tls.key_file):

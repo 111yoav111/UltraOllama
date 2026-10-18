@@ -408,12 +408,14 @@ async def test_limits_screen_edits_quotas_models_and_priority():
         await pilot.pause()
         screen = app.screen
         screen.query_one("#lim-tokens_per_day").value = "5000"
-        screen.query_one("#lim-allowed_models").value = "llama3, qwen2:7b"
+        screen.query_one("#lim-allowed_models").value = "llama3, qwen2:7b, @split"
         screen.query_one("#lim-priority").value = "high"
+        screen.query_one("#lim-allow_split").value = True
         await pilot.click("#apply")
         await pilot.pause()
         lim = admin.state.get_device(device_id).limits
-        assert lim.tokens_per_day == 5000 and lim.allowed_models == ["llama3", "qwen2:7b"] and lim.priority == "high"
+        assert lim.tokens_per_day == 5000 and lim.allowed_models == ["llama3", "qwen2:7b", "@split"]
+        assert lim.priority == "high" and lim.allow_split
         assert lim.requests_per_minute == 60  # untouched
         await pilot.press("l")
         await pilot.pause()

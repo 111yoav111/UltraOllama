@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ...common.ratelimit import client_key
+from ...config import MODEL_CLASSES
 from ..config import Config, ConfigError, is_loopback_host
 from ..server import auth, pairing
 from ..state import PRIORITIES, Device, DeviceLimits, DeviceStatus, State, WindowState
@@ -230,6 +231,15 @@ class Admin:
                     raise AdminError("allowed_models must be a list of model names (empty = all)")
                 if len(value) > 100:
                     raise AdminError("at most 100 allowed models")
+                bad = [v for v in value if v.startswith("@") and v.lower() not in MODEL_CLASSES]
+                if bad:
+                    raise AdminError(f"unknown class {bad[0]}; classes are {' and '.join(MODEL_CLASSES)}")
+                clean[key] = value
+            elif key == "allow_split":
+                if isinstance(value, str) and value.lower() in ("true", "false", "on", "off", "yes", "no"):
+                    value = value.lower() in ("true", "on", "yes")
+                if not isinstance(value, bool):
+                    raise AdminError("allow_split must be true or false")
                 clean[key] = value
             elif key == "priority":
                 if value not in PRIORITIES:

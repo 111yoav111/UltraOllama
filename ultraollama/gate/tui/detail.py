@@ -179,7 +179,7 @@ class LimitsScreen(ModalScreen[None]):
                     yield Label(label, classes="setting-key")
                     yield Input(value=str(lim[key]), id="lim-" + key, classes="setting-value")
             with Horizontal(classes="setting"):
-                yield Label("Allowed models (comma-separated, empty = all)", classes="setting-key")
+                yield Label("Allowed models (names, @hub, @split; empty = all)", classes="setting-key")
                 yield Input(value=", ".join(lim["allowed_models"]), id="lim-allowed_models", classes="setting-value")
             with Horizontal(classes="setting"):
                 yield Label("Priority", classes="setting-key")
@@ -189,6 +189,9 @@ class LimitsScreen(ModalScreen[None]):
                     allow_blank=False,
                     id="lim-priority",
                 )
+            with Horizontal(classes="setting"):
+                yield Label("Split mode (uses the helpers' GPUs)", classes="setting-key")
+                yield Switch(value=bool(lim.get("allow_split")), id="lim-allow_split")
             with Horizontal(classes="setting"):
                 yield Label("Model management (pull/push/delete…)", classes="setting-key")
                 yield Switch(value=d["allow_model_management"], id="mm")
@@ -225,6 +228,9 @@ class LimitsScreen(ModalScreen[None]):
         priority = self.query_one("#lim-priority", Select).value
         if priority != current["limits"]["priority"]:
             changes["priority"] = priority
+        split = self.query_one("#lim-allow_split", Switch).value
+        if split != current["limits"].get("allow_split", False):
+            changes["allow_split"] = split
         select = self.query_one("#expiry", Select)
         expiry: Any = None
         if not select.is_blank():

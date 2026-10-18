@@ -137,9 +137,11 @@ requests_per_minute = 60     # 0 = unlimited
 max_concurrent = 2
 max_num_ctx = 8192           # larger requested context sizes are clamped (0 = don't clamp)
 max_num_predict = 4096       # output length cap, also max_tokens on /v1 (0 = don't clamp)
-allowed_models = []          # empty = all installed models
+allowed_models = []          # empty = all models; names, or "@hub" (models the hub runs alone)
+                             # and "@split" (models split across the helpers)
 allow_model_management = false
 priority = "normal"          # low | normal | high
+allow_split = false          # may use split mode (it occupies the helpers' GPUs): trusted devices only
 
 [bans]
 # One policy for the gate (failed logins, pairing attempts) and the control plane
