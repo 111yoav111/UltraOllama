@@ -1,9 +1,10 @@
 @echo off
-rem Start the OllamaPower hub. Uses .venv if it exists, else ollamapower on PATH.
-rem Extra arguments go to "ollamapower hub", e.g. --no-tui.
+rem Start this PC's part of the pool: ultraollama serve (the hub, plus the gate if enabled).
+rem Uses .venv if it exists, else ultraollama on PATH.
+rem Extra arguments go to "ultraollama serve", e.g. --no-tui.
 set "HERE=%~dp0.."
-if exist "%HERE%\.venv\Scripts\ollamapower.exe" (
-    "%HERE%\.venv\Scripts\ollamapower.exe" hub %*
+if exist "%HERE%\.venv\Scripts\ultraollama.exe" (
+    "%HERE%\.venv\Scripts\ultraollama.exe" serve %*
 ) else (
-    ollamapower hub %*
+    ultraollama serve %*
 )
