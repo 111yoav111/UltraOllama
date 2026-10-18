@@ -128,7 +128,7 @@ Notes and open questions:
   after a CLI test's captured stream closed). It happens in the original
   OllamaPower repo too and fails nothing; it can be cleaned up in Phase 2.
 
-## Phase 2: remove the duplication (in progress: config waits on the owner)
+## Phase 2: remove the duplication
 
 Shared code now lives once, in `ultraollama/common/`, keeping the stricter or
 more capable side of each pair:
@@ -172,18 +172,76 @@ One full run had a single failure that did not repeat in the next three runs.
 Its name was not captured (the summary was cut off); every run since uses
 `-rf` to catch it if it comes back.
 
-### Decisions for the owner
+### The owner's decisions
 
-1. **The gate's header policy.** The guide asks for Power's blocklist plus
-   stripping the gate's credentials. For the internet-facing door that would
-   also forward `Origin` (Ollama's CORS check would then refuse the `/app`
-   chat), `Content-Encoding` (the gate's JSON body policy reads the body as
-   plain JSON), `X-Forwarded-*` and any header a remote client makes up. The
-   gate therefore keeps its allowlist, and both policies strip every
-   `X-OllamaGate-*` header and cookies. Keep it this way?
-2. **A full ban table.** The gate drops the auto-ban that ends soonest (the
-   newest attacker is still banned); the control plane keeps every active ban
-   (a flood can't un-ban anyone). Each door keeps its rule today. When one
-   list protects both doors (Phase 3), which rule?
-3. **The config file** (Phase 2's remaining work). See the question list in
-   the session; nothing is renamed until the owner answers.
+- **The gate keeps its header allowlist** (the owner agreed). Both policies
+  also strip every `X-OllamaGate-*` header and cookies.
+- **Config: the proposal was accepted**, see below.
+- **CI runs only where a result matters**, see below.
+- Still open: when one ban list protects both doors (Phase 3), which rule
+  for a full table: drop the soonest-ending auto-ban (the gate's rule today)
+  or keep every active ban (the control plane's)?
+
+### One config.toml
+
+`ultraollama/config.py` is the only config. Both programs read the same file
+and dir:
+
+| Section | Was | Notes |
+|---|---|---|
+| `[ollama]` | both | OllamaPower's meaning: the real Ollama (`127.0.0.1:11435`), `read_timeout = 0` = no limit (now for the gate too) |
+| `[hub]` `[control]` `[llamacpp]` `[split]` `[planner]` | OllamaPower | `control.ban_*` moved to `[bans]` |
+| `[gate]` | OllamaGate `[server]` | new `upstream`: where the gate forwards; empty = the hub's front door, which is Ollama itself on 11434 when no hub runs |
+| `[network]` `[tls]` `[pairing]` `[limits]` `[notify]` `[geoip]` | OllamaGate | unchanged |
+| `[bans]` | OllamaGate `[bans]` + OllamaPower `control.ban_*` | one policy for both doors; defaults are the stricter of each: 5 failures, 600 s window, 1 h ban, 7 day cap |
+| `[logging]` | both | the union (no key clashed) |
+
+- Config dir `.../ultraollama`, env vars `ULTRAOLLAMA_<SECTION>__<KEY>`,
+  `ULTRAOLLAMA_CONFIG_DIR`, `ULTRAOLLAMA_TOKEN`.
+- **Everything from before still works, with a note** ("Note: ... is an old
+  name ..." on stderr): OllamaGate and OllamaPower config files are
+  translated on load, `OLLAMAGATE_*` / `OLLAMAPOWER_*` env vars map to the new
+  names (a new name wins if both are set), `OLLAMAPOWER_TOKEN` is still read
+  from the environment and `.env`, and `settings set server.public_url`
+  still works. Until `.../ultraollama` exists, each program keeps using its
+  old dir, so certificates, the hub key, the token and state stay where they
+  are.
+- **`ultraollama config migrate`** writes the new dir: one config.toml
+  merged from both old files (where both set a ban key, the stricter value),
+  plus a copy of everything else in the old dirs (TLS certificates, hub key,
+  `.env`, state, logs) with its permissions. It never moves, deletes or
+  overwrites anything, refuses name clashes, and `--dry-run` shows the plan.
+- The gate's admin channel has its own run dir (`gate-run`), so the gate
+  and the hub can share one config dir.
+- `config.example.toml` at the root (and in the package) documents every
+  key; a test checks it equals the defaults. The two old examples stay in
+  `docs/ollamagate/` and `docs/ollamapower/` and are tested to still load.
+  Service units now set `ULTRAOLLAMA_CONFIG_DIR`.
+
+### CI
+
+The owner asked for CI that doesn't run on every push:
+
+| Event | What runs |
+|---|---|
+| Pull request into `main`, ready for review (drafts skipped) | lint + packaging, then Linux tests on 3.11 and 3.13 |
+| Merge into `main` | Linux 3.11-3.13 + Windows 3.11 |
+| Release tag `v*`, or Run workflow with `full_matrix` | Linux, Windows, macOS |
+| Monthly | the dependency audit |
+
+Pushes to other branches never run it, docs-only changes are skipped, tests
+wait for lint to pass, and a newer push cancels the older run.
+
+### Test counts at the end of Phase 2
+
+| | Phase 1 | Phase 2 |
+|---|---|---|
+| Total | 1188 passed, 6 skipped | 1219 passed, 6 skipped |
+
+Same on Python 3.13 and 3.11. Ruff is clean. Tests that set the old names for CLI runs now use the new
+ones (the note would otherwise land in the output they compare); the old
+names keep their own tests in `tests/test_config.py` and the loaders' tests.
+
+Left for Phase 4: the READMEs in `docs/ollamagate/` and `docs/ollamapower/`
+still describe the old names; Phase 4 writes the one README with an upgrade
+section.
