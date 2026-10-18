@@ -245,3 +245,42 @@ names keep their own tests in `tests/test_config.py` and the loaders' tests.
 Left for Phase 4: the READMEs in `docs/ollamagate/` and `docs/ollamapower/`
 still describe the old names; Phase 4 writes the one README with an upgrade
 section.
+
+## Phase 3: one process, combined features
+
+`ultraollama serve` runs the hub, and the gate in front of it when
+`gate.enabled` (or `--gate`) is set; `ultraollama agent` runs a helper. One
+commit per feature, each with tests and a README section:
+
+| # | Feature | Commit |
+|---|---|---|
+| 1 | Remote access to pooled models: the gate forwards **in-process** into the hub's front door (`common/inproc.py`), no loopback hop. The front door keeps its host and origin checks for loopback clients; from outside, the gate's auth is the only way in. `hub.host` must stay loopback unless the gate is in front. Each device's priority reaches the hub's queue. | `feat: remote access to pooled models` |
+| 2 | One admin TUI (`pool_tui.py`): ten tabs, keys scoped by tab. Ctrl+L locks down remote devices **and** pauses lending from every helper. | `feat(tui): one admin TUI, and lockdown pauses lending` |
+| 3 | Pool-aware device policy: allowlists can name `@hub` and `@split`; split-mode models need `allow_split` (off by default); an untrusted device never stops someone else's split session. | `feat(policy): pool-aware device policy` |
+| 4 | `/app` shows what the pool can run (read-only, sanitized, from an in-process-only hub route). | `feat(app): show what the pool can run in the browser chat` |
+| 5 | Helpers pair with a one-time code, QR or link. The code never crosses the wire: both sides prove it with an HMAC bound to the hub key's fingerprint and the node id, which bootstraps the key pin and a per-helper token (stored hashed). The control plane's existing encrypted, pinned channel is unchanged. Revoking a helper drops it and refuses its node id, like revoking a device. `control.allow_cluster_token` (default `true`) turns the shared token off once every helper is paired. | `feat(helpers): pair helpers with a code, link or QR; revoke one helper` |
+| 7 | One identity model: `ultraollama devices list/revoke/link/unlink/audit`; every paired thing has roles `client`, `helper` or both; one revoke ends every role; helper events go into the one audit log, metadata only. | `feat(devices): one identity model - clients and helpers in one list` |
+
+**Not started: items 6 (helpers outside the LAN) and 8 (lend and borrow).**
+The guide marks both ASK; they wait for the owner's decision.
+
+### Security notes
+
+- No new listener: the gate only runs when the owner enables it, as before;
+  the pool view and in-process routes are reachable only through the gate's
+  authenticated door (404 to anything else).
+- Helper credentials persist as SHA-256 hashes in the hub's `state.json`,
+  like the hub's existing node records, so helpers rejoin after a restart.
+  Gate devices stay memory-only, and so do the client-helper links.
+- Hub events copied into the audit log carry only whitelisted metadata
+  (name, reason, agent version, address); a test feeds one a token and a
+  prompt and checks neither is kept.
+
+### Test counts
+
+| | Phase 2 | Phase 3 (so far) |
+|---|---|---|
+| Total | 1219 passed, 6 skipped | 1399 passed, 6 skipped |
+
+Ruff is clean. `tests/test_imports.py` now checks that every relative import
+in the package resolves.
