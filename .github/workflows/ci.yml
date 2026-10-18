@@ -2,15 +2,18 @@ name: CI
 
 # Kept cheap on purpose (Windows minutes count 2x, macOS 10x):
 # - runs on pushes to main/dev and on pull requests, not on every branch push
-# - skips docs-only changes (README.md and config.example.toml are still tested,
-#   see tests/test_docs_in_sync.py; later patterns override earlier ones)
-# - Linux only by default; Windows/macOS via "Run workflow" (full_matrix)
+# - skips docs-only changes (the gate README and the example configs are still
+#   tested, see tests/gate/test_docs_in_sync.py; later patterns override earlier ones)
+# - Linux 3.11-3.13 plus one Windows job by default; the full Linux/Windows/macOS
+#   grid via "Run workflow" (full_matrix)
+# Tests also run locally before every push
+# (`ruff check . && ruff format --check . && python -m pytest -q`).
 on:
   push:
     branches: [main, dev]
-    paths: ["**", "!**.md", "README.md"]
+    paths: ["**", "!**.md", "docs/ollamagate/README.md"]
   pull_request:
-    paths: ["**", "!**.md", "README.md"]
+    paths: ["**", "!**.md", "docs/ollamagate/README.md"]
   workflow_dispatch:
     inputs:
       full_matrix:
@@ -31,9 +34,14 @@ jobs:
       fail-fast: true
       matrix:
         os: ${{ fromJSON(inputs.full_matrix && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
-        python: ["3.11", "3.13"]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          # Always test on Windows once, on the oldest supported Python (merged
+          # into the grid when full_matrix already has it).
+          - os: windows-latest
+            python: "3.11"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,10 +53,10 @@ jobs:
           cache-dependency-path: requirements-dev.lock
       - run: python -m pip install --require-hashes -r requirements-dev.lock
       - run: python -m pip install --no-deps -e .
-      - run: python -m pytest -q
+      - run: python -m pytest -q --maxfail=3  # stop early: failures show in full and minutes are saved
 
   checks:
-    # Packaging smoke test and dependency audit in one short job.
+    # Lint, packaging smoke test and dependency audit in one short job.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -59,10 +67,35 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.lock
-      - run: python -m pip install --require-hashes -r requirements.lock
+          cache-dependency-path: requirements-dev.lock
+      - run: python -m pip install --require-hashes -r requirements-dev.lock
+      - run: ruff check . && ruff format --check .
       - run: python -m pip wheel --no-deps -w dist .
-      - run: python -m pip install --no-deps dist/*.whl
-      # The installed artifact must contain the web pages and TUI styles.
-      - run: cd /tmp && ollamagate --help && python -c "from importlib import resources; assert resources.files('ollamagate.web').joinpath('app.html').is_file(); assert resources.files('ollamagate.tui').joinpath('gate.tcss').is_file()"
+      - run: python -m pip install --no-deps --force-reinstall dist/*.whl
+      # The new command and both old names (scripts and `python -m`) must work from the wheel.
+      - run: >-
+          cd /tmp && ultraollama --help && ultraollama version
+          && ollamagate --help && ollamapower --help && ollamapower version
+          && python -m ollamagate --help && python -m ollamapower --help
+      - name: The wheel ships its data files
+        run: |
+          cd /tmp && python - <<'EOF'
+          from importlib import resources
+          for pkg, name in [
+              ("ultraollama.gate", "config.example.toml"),
+              ("ultraollama.gate.web", "app.html"),
+              ("ultraollama.gate.web", "app.js"),
+              ("ultraollama.gate.web", "app.css"),
+              ("ultraollama.gate.web", "pair.html"),
+              ("ultraollama.gate.web", "pair.js"),
+              ("ultraollama.gate.web", "pair.css"),
+              ("ultraollama.gate.tui", "gate.tcss"),
+              ("ultraollama.power", "config.example.toml"),
+              ("ultraollama.power", "agent.example.toml"),
+              ("ultraollama.power.llamacpp", "pins.json"),
+              ("ultraollama.power.hub", "catalog.json"),
+              ("ultraollama.power.tui", "power.tcss"),
+          ]:
+              assert resources.files(pkg).joinpath(name).is_file(), f"{pkg}/{name} missing from the wheel"
+          EOF
       - run: python -m pip install pip-audit && pip-audit --require-hashes -r requirements.lock
