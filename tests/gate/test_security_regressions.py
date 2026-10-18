@@ -11,6 +11,7 @@ import sys
 import pytest
 from cryptography import x509
 
+from ultraollama.common import files
 from ultraollama.gate.admin import ipc
 from ultraollama.gate.admin.ipc import AdminError
 from ultraollama.gate.admin.service import Admin
@@ -110,11 +111,11 @@ def test_setting_accepts_padded_integer():
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
 def test_run_dir_is_created_private(tmp_path, monkeypatch):
     # Without the later chmod, so this proves mkdir itself never makes it readable.
-    monkeypatch.setattr(ipc.os, "chmod", lambda *a, **k: None)
+    monkeypatch.setattr(files.os, "chmod", lambda *a, **k: None)
     old = os.umask(0o022)
     try:
         rdir = ipc.run_dir(tmp_path)
-        ipc._private_dir(rdir)
+        files.private_dir(rdir)
     finally:
         os.umask(old)
     assert stat.S_IMODE(os.stat(rdir).st_mode) == 0o700

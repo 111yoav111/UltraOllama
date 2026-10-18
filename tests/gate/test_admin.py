@@ -175,6 +175,10 @@ def test_oversized_message_closes_connection(admin_gate):
     else:
         s = socket.create_connection(("127.0.0.1", info["port"]))
     s.settimeout(5)
+    hello = b""
+    while not hello.endswith(b"\n"):
+        hello += s.recv(1)
+    assert "challenge" in json.loads(hello)  # the server speaks first
     try:
         s.sendall(b"x" * (ipc.MAX_MESSAGE + 10) + b"\n")
     except OSError:

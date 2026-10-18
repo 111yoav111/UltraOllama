@@ -1,350 +1,37 @@
-"""Local-only admin control channel between the CLI and the running hub.
+"""OllamaPower's end of the shared admin channel (``common/ipc.py``).
 
 The hub keeps its live state in memory, so CLI commands such as
-``ollamapower status`` must talk to the running process. They do so over a
-channel that is never reachable from the network:
-
-* POSIX: a Unix domain socket in a ``0700`` directory, created ``0600``.
-* Windows: a TCP socket bound to ``127.0.0.1`` on a random port.
-
-Both sides share a 256-bit secret that the hub writes to an owner-only
-``admin.json``. **The secret itself never crosses the channel** (OllamaGate's
-original design sent it with every request, so a process that grabbed a stale
-port could collect it):
-
-1. On connect the server sends ``{"challenge": <random>}``.
-2. Each request carries a fresh client ``nonce`` and
-   ``auth = HMAC(secret, "client:" + challenge + ":" + nonce)``; the server
-   refuses a reused nonce on the connection.
-3. Each reply carries ``proof = HMAC(secret, "server:" + challenge + ":" + nonce)``,
-   so the CLI only trusts answers from whoever knows the secret.
-
-The files are removed on shutdown. Messages are single-line JSON.
+``ollamapower status`` must talk to the running process; a helper on the
+same machine has its own channel (``name="agent-run"``).
 """
 
 from __future__ import annotations
 
-import asyncio
-import hashlib
-import hmac
-import json
-import logging
-import os
-import secrets
-import socket
-import sys
-import tempfile
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
-from ...common.aio import wait_for
-from ...common.netsock import listen_socket
-from ..files import private_dir, write_private
+from ...common import ipc as _ipc
+from ...common.ipc import MAX_MESSAGE, AdminError, ControlServer, Handler, NotRunning, run_dir
 
-log = logging.getLogger("ollamapower.admin")
+LABEL = "the OllamaPower hub"
 
-MAX_MESSAGE = 64 * 1024
-IDLE_TIMEOUT = 30.0
-MAX_REQUESTS_PER_CONNECTION = 10_000
-# AF_UNIX paths are limited to ~104 bytes on macOS and 108 on Linux.
-MAX_UNIX_PATH = 100
-Handler = Callable[[str, dict[str, Any]], Awaitable[Any]]
-
-__all__ = ["AdminError", "NotRunning", "ControlClient", "start_control_server", "run_dir"]
-
-
-class AdminError(Exception):
-    """An error meant to be shown to the admin (bad id, etc.)."""
+__all__ = [
+    "MAX_MESSAGE",
+    "AdminError",
+    "ControlClient",
+    "ControlServer",
+    "NotRunning",
+    "run_dir",
+    "start_control_server",
+]
 
 
-class NotRunning(Exception):
-    pass
+class ControlClient(_ipc.ControlClient):
+    """Synchronous client used by the CLI."""
 
-
-def run_dir(config_dir: Path, name: str = "run") -> Path:
-    """``run`` for the hub, ``agent-run`` for an agent on the same machine."""
-    return config_dir / name
-
-
-def _mac(secret: str, role: str, challenge: str, nonce: str) -> str:
-    message = f"ollamapower-{role}:{challenge}:{nonce}".encode()
-    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
-
-
-def use_unix_socket() -> bool:
-    return sys.platform != "win32" and hasattr(socket, "AF_UNIX")
-
-
-def _parse(line: bytes) -> dict[str, Any] | None:
-    try:
-        value = json.loads(line)
-    except (ValueError, RecursionError):
-        return None
-    return value if isinstance(value, dict) else None
-
-
-@dataclass
-class ControlServer:
-    server: asyncio.AbstractServer
-    info_path: Path
-    socket_path: Path | None
-    secret: str
-    writers: set[asyncio.StreamWriter] = field(default_factory=set)
-    temp_dir: Path | None = None
-
-    async def close(self) -> None:
-        self.server.close()
-        # Python 3.12+ waits for open connections in wait_closed(); close them first.
-        for writer in list(self.writers):
-            writer.close()
-        await self.server.wait_closed()
-        # Only remove admin.json if it is still ours (another instance may own it now).
-        try:
-            if json.loads(self.info_path.read_text()).get("secret") == self.secret:
-                self.info_path.unlink()
-        except (OSError, ValueError):
-            pass
-        if self.socket_path is not None:
-            try:
-                self.socket_path.unlink()
-            except FileNotFoundError:
-                pass
-        if self.temp_dir is not None:
-            try:
-                self.temp_dir.rmdir()
-            except OSError:
-                pass
-
-
-async def _serve_connection(
-    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, secret: str, handler: Handler
-) -> None:
-    challenge = secrets.token_hex(16)
-    seen: set[str] = set()
-
-    async def reply(message: dict[str, Any]) -> None:
-        writer.write(json.dumps(message).encode() + b"\n")
-        await writer.drain()
-
-    try:
-        await reply({"challenge": challenge})
-        while True:
-            try:
-                line = await wait_for(reader.readline(), IDLE_TIMEOUT)
-            except (TimeoutError, asyncio.LimitOverrunError, ValueError):
-                break
-            if not line:
-                break
-            request = _parse(line)
-            if request is None:
-                await reply({"ok": False, "error": "malformed request"})
-                continue
-            nonce, auth = request.get("nonce"), request.get("auth")
-            if (
-                not isinstance(nonce, str)
-                or not isinstance(auth, str)
-                or not 16 <= len(nonce) <= 128
-                or nonce in seen
-                or len(seen) >= MAX_REQUESTS_PER_CONNECTION
-                or not hmac.compare_digest(auth, _mac(secret, "client", challenge, nonce))
-            ):
-                await reply({"ok": False, "error": "unauthorized"})
-                break
-            seen.add(nonce)
-            proof = _mac(secret, "server", challenge, nonce)
-            cmd, args = request.get("cmd"), request.get("args") or {}
-            if not isinstance(cmd, str) or not isinstance(args, dict):
-                await reply({"ok": False, "error": "malformed request", "proof": proof})
-                continue
-            try:
-                message = {"ok": True, "result": await handler(cmd, args)}
-            except AdminError as exc:
-                message = {"ok": False, "error": str(exc)}
-            except Exception:  # noqa: BLE001 - never kill the hub over an admin command
-                log.exception("admin command %s failed", cmd)
-                message = {"ok": False, "error": "internal error"}
-            message["proof"] = proof
-            await reply(message)
-    except (ConnectionError, asyncio.IncompleteReadError):
-        pass
-    finally:
-        writer.close()
-        try:
-            await writer.wait_closed()
-        except (ConnectionError, OSError):
-            pass
-
-
-def _alive(info_path: Path) -> bool:
-    """Is a hub answering on the channel described by ``info_path``?"""
-    try:
-        client = ControlClient.from_info_file(info_path, timeout=1.0)
-    except NotRunning:
-        return False
-    try:
-        client.call("ping")
-        return True
-    except (NotRunning, AdminError):
-        return False
-    finally:
-        client.close()
-
-
-def _socket_path(rdir: Path) -> tuple[Path, Path | None]:
-    path = rdir / "admin.sock"
-    if len(str(path)) <= MAX_UNIX_PATH:
-        return path, None
-    temp_dir = Path(tempfile.mkdtemp(prefix="op-"))  # created 0700 by mkdtemp
-    return temp_dir / "admin.sock", temp_dir
+    def __init__(self, config_dir: Path, timeout: float = 10.0, name: str = "run") -> None:
+        super().__init__(config_dir, timeout, name=name, label=LABEL)
 
 
 async def start_control_server(config_dir: Path, handler: Handler, name: str = "run") -> ControlServer:
     """Start the channel. Raises ``RuntimeError`` if another instance runs or the directory is unsafe."""
-    rdir = run_dir(config_dir, name)
-    try:
-        private_dir(rdir)
-    except OSError as exc:
-        raise RuntimeError(str(exc)) from None
-    info_path = rdir / "admin.json"
-    if info_path.exists() and await asyncio.to_thread(_alive, info_path):
-        raise RuntimeError(f"another OllamaPower {'hub' if name == 'run' else 'agent'} is already running")
-    secret = secrets.token_urlsafe(32)
-    writers: set[asyncio.StreamWriter] = set()
-
-    async def dispatch(cmd: str, args: dict[str, Any]) -> Any:
-        if cmd == "ping":
-            return "pong"
-        return await handler(cmd, args)
-
-    async def on_connect(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        writers.add(writer)
-        try:
-            await _serve_connection(reader, writer, secret, dispatch)
-        finally:
-            writers.discard(writer)
-
-    temp_dir = None
-    if use_unix_socket():
-        sock_path, temp_dir = _socket_path(rdir)
-        if sock_path.exists() or sock_path.is_symlink():
-            sock_path.unlink()  # stale: the liveness check above found no hub
-        old_umask = os.umask(0o177)
-        try:
-            server = await asyncio.start_unix_server(on_connect, path=str(sock_path), limit=MAX_MESSAGE)
-        finally:
-            os.umask(old_umask)
-        os.chmod(sock_path, 0o600)
-        info: dict[str, Any] = {"transport": "unix", "path": str(sock_path)}
-    else:
-        sock_path = None
-        server = await asyncio.start_server(on_connect, sock=listen_socket("127.0.0.1", 0), limit=MAX_MESSAGE)
-        info = {"transport": "tcp", "port": server.sockets[0].getsockname()[1]}
-    info.update(secret=secret, pid=os.getpid())
-    write_private(info_path, json.dumps(info).encode())
-    return ControlServer(server, info_path, sock_path, secret, writers, temp_dir)
-
-
-class ControlClient:
-    """Synchronous client used by the CLI."""
-
-    def __init__(self, config_dir: Path, timeout: float = 10.0, name: str = "run") -> None:
-        self._init(run_dir(config_dir, name) / "admin.json", timeout)
-
-    @classmethod
-    def from_info_file(cls, info_path: Path, timeout: float = 10.0) -> ControlClient:
-        client = cls.__new__(cls)
-        client._init(info_path, timeout)
-        return client
-
-    def _init(self, info_path: Path, timeout: float) -> None:
-        try:
-            self.info = json.loads(info_path.read_text())
-            if not isinstance(self.info, dict):
-                raise ValueError
-        except (OSError, ValueError) as exc:
-            raise NotRunning("the OllamaPower hub is not running (no admin socket found)") from exc
-        self.timeout = timeout
-        self._sock: socket.socket | None = None
-        self._buf = b""
-        self._challenge = ""
-
-    def _readline(self) -> dict[str, Any]:
-        sock = self._sock
-        assert sock is not None
-        while b"\n" not in self._buf:
-            chunk = sock.recv(65536)
-            if not chunk:
-                raise NotRunning("admin connection closed")
-            self._buf += chunk
-            if len(self._buf) > 64 * MAX_MESSAGE:
-                raise NotRunning("oversized reply from admin channel")
-        line, _, self._buf = self._buf.partition(b"\n")
-        message = _parse(line)
-        if message is None:
-            raise NotRunning("invalid reply from admin channel")
-        return message
-
-    def _connect(self) -> None:
-        if self._sock is not None:
-            return
-        try:
-            if self.info.get("transport") == "unix":
-                sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                sock.settimeout(self.timeout)
-                sock.connect(self.info["path"])
-            else:
-                sock = socket.create_connection(("127.0.0.1", int(self.info["port"])), timeout=self.timeout)
-        except (OSError, KeyError, ValueError, TypeError) as exc:
-            raise NotRunning("the OllamaPower hub is not running (admin socket unreachable)") from exc
-        self._sock = sock
-        hello = self._readline()
-        challenge = hello.get("challenge")
-        if not isinstance(challenge, str) or not 16 <= len(challenge) <= 128:
-            self.close()
-            raise NotRunning("admin channel did not send a challenge; refusing to trust it")
-        self._challenge = challenge
-
-    def call(self, cmd: str, **args: Any) -> Any:
-        secret = str(self.info.get("secret", ""))
-        try:
-            self._connect()
-            nonce = secrets.token_hex(16)
-            auth = _mac(secret, "client", self._challenge, nonce)
-            payload = json.dumps({"nonce": nonce, "auth": auth, "cmd": cmd, "args": args}).encode() + b"\n"
-            if len(payload) > MAX_MESSAGE:
-                raise AdminError("request too large")
-            assert self._sock is not None
-            self._sock.sendall(payload)
-            reply = self._readline()
-        except TimeoutError:
-            # A slow answer is not a dead hub: e.g. stopping a split session waits for a model load.
-            self.close()
-            raise AdminError(
-                f"the OllamaPower hub didn't answer within {self.timeout:g} s "
-                "(it may be busy, e.g. loading a split model); try again in a moment"
-            ) from None
-        except OSError as exc:  # resets, broken pipes
-            self.close()
-            raise NotRunning(f"lost connection to the OllamaPower hub ({type(exc).__name__})") from exc
-        if reply.get("error") == "unauthorized" and "proof" not in reply:
-            raise AdminError("unauthorized (is admin.json from another hub?)")
-        proof = reply.get("proof")
-        if not isinstance(proof, str) or not hmac.compare_digest(proof, _mac(secret, "server", self._challenge, nonce)):
-            raise NotRunning("admin channel did not prove it is the OllamaPower hub; refusing to trust it")
-        if not reply.get("ok"):
-            raise AdminError(str(reply.get("error", "error")))
-        return reply.get("result")
-
-    def close(self) -> None:
-        if self._sock is not None:
-            self._sock.close()
-            self._sock = None
-        self._buf = b""
-
-    def __enter__(self) -> ControlClient:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.close()
+    return await _ipc.start_control_server(config_dir, handler, name=name)

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ultraollama.power.admin import ipc
+from ultraollama.common import ipc
 
 
 async def handler(cmd, args):

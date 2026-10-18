@@ -189,14 +189,16 @@ def test_client_rejects_impostor_without_proof(tmp_path):
     (rdir / "admin.json").write_text(json.dumps({"transport": "tcp", "port": port, "secret": "s"}))
 
     def impostor():
+        # It can play the protocol (send a challenge) but can't compute the proof without the secret.
         conn, _ = listener.accept()
+        conn.sendall(json.dumps({"challenge": "c" * 32}).encode() + b"\n")
         conn.recv(65536)
         conn.sendall(json.dumps({"ok": True, "result": {"qr_url": "https://evil"}}).encode() + b"\n")
         conn.close()
 
     t = threading.Thread(target=impostor, daemon=True)
     t.start()
-    with pytest.raises(ipc.NotRunning, match="prove"):
+    with pytest.raises(ipc.NotRunning, match="did not prove it is OllamaGate"):
         ipc.ControlClient(tmp_path).call("pairing.open")
     listener.close()
 
@@ -209,6 +211,7 @@ def test_non_ascii_secret_and_nested_json(tmp_path):
             reader, writer = await asyncio.open_unix_connection(info["path"])
         else:
             reader, writer = await asyncio.open_connection("127.0.0.1", info["port"])
+        assert "challenge" in json.loads(await reader.readline())
         writer.write(b"[" * 5000 + b"\n")
         first = json.loads(await reader.readline())
         writer.write(json.dumps({"secret": "sécret", "nonce": "n", "cmd": "x"}).encode() + b"\n")
@@ -249,3 +252,31 @@ def test_expiry_unicode_digit_does_not_crash(admin_gate):  # noqa: F811
     gate, _ = admin_gate
     r = CliRunner().invoke(cli, ["devices", "expiry", gate.device.id, "²"])
     assert r.exit_code == 1 and "Traceback" not in r.output
+
+
+def test_admin_secret_never_crosses_the_channel(tmp_path):
+    """OllamaGate used to send the secret with every request; it now answers a challenge instead."""
+    rdir = ipc.run_dir(tmp_path)
+    rdir.mkdir(parents=True)
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    secret = "the-admin-secret-" + "s" * 32
+    (rdir / "admin.json").write_text(
+        json.dumps({"transport": "tcp", "port": listener.getsockname()[1], "secret": secret})
+    )
+    seen = []
+
+    def squatter():
+        conn, _ = listener.accept()
+        conn.sendall(json.dumps({"challenge": "c" * 32}).encode() + b"\n")
+        seen.append(conn.recv(65536))
+        conn.close()
+
+    t = threading.Thread(target=squatter, daemon=True)
+    t.start()
+    with pytest.raises(ipc.NotRunning):
+        ipc.ControlClient(tmp_path).call("devices.list")
+    t.join(5)
+    listener.close()
+    assert seen and secret.encode() not in seen[0] and b"auth" in seen[0]
