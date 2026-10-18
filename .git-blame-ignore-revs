@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (GitHub reads this file;
+# locally: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# style: format OllamaGate's code with ruff
+778ecef7ce1c5decd24a3e6b1c78e3f3771feffa
