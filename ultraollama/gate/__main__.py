@@ -11,6 +11,7 @@ import asyncio
 import datetime as dt
 import logging
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -73,16 +74,36 @@ def serve(
     """Run the proxy server with the admin TUI (or headless with --no-tui)."""
     from collections import deque
 
-    from . import doctor
-    from .admin.ipc import start_control_server
-    from .admin.service import Admin
-    from .config import is_loopback_host
-    from .server.app import create_app
-    from .server.runner import build_server, prepare_tls
-    from .server.tls import format_fingerprint
-    from .state import State
-
     config = _load(config_path)
+    refuse_root(allow_root)
+    log_lines: deque[str] = deque(maxlen=200)
+    configure_logging(no_tui, log_lines)
+    gate = prepare(config, no_tui, log_lines)
+    if no_tui:
+        gate.print_banner()
+
+    async def main() -> None:
+        running = await gate.start()
+        try:
+            if not no_tui:
+                from .tui.app import GateTUI
+
+                tui = GateTUI(
+                    gate.admin,
+                    services=running.server_task,
+                    warnings=gate.warnings,
+                    log_lines=log_lines,
+                    ollama_url=config.gate_upstream,
+                )
+                await run_tui_or_go_headless(tui, gate.server, running.server_task, log_lines, "ollamagate devices ...")
+            await running.server_task
+        finally:
+            await running.stop()
+
+    asyncio.run(main())
+
+
+def refuse_root(allow_root: bool) -> None:
     from . import service as _service
 
     if _service.running_as_admin() and not allow_root:
@@ -93,21 +114,114 @@ def serve(
             err=True,
         )
         raise typer.Exit(2)
+
+
+async def run_tui_or_go_headless(tui: Any, server: Any, server_task: Any, log_lines: Any, cli_hint: str) -> None:
+    """Run ``tui``; if it dies on its own, keep serving headless (devices live in memory)."""
+    crashed = None
+    try:
+        await tui.run_async()
+    except Exception as exc:  # noqa: BLE001
+        crashed = exc
+    if tui.quit_confirmed or server_task.done():
+        server.should_exit = True  # the owner quit (or the server already stopped)
+        return
+    # The TUI died on its own. Devices live in memory, so stopping the server
+    # would disconnect everyone: keep serving headless instead.
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, force=True)
+    for line in log_lines:
+        typer.echo(line, err=True)
+    typer.secho(
+        f"The admin TUI stopped unexpectedly ({crashed!r}); the server keeps running headless. "
+        f"Use the CLI commands ({cli_hint}) or Ctrl+C to stop.",
+        fg=typer.colors.RED,
+        err=True,
+    )
+
+
+@dataclass
+class Gate:
+    """A prepared gate: config checked, TLS ready, its socket bound. ``start()`` serves."""
+
+    config: Config
+    state: Any
+    app: Any
+    server: Any
+    sock: Any
+    admin: Any
+    tls_info: Any
+    fingerprint: str | None
+    warnings: list[str]
+    network_notes: list[str]
+
+    def print_banner(self) -> None:
+        from urllib.parse import urlsplit
+
+        from .config import is_loopback_host
+        from .server.tls import format_fingerprint
+
+        typer.echo(f"OllamaGate listening on {self.config.base_url}")
+        for note in self.network_notes:
+            typer.echo(f"  {note}")
+        if self.tls_info:
+            typer.echo(f"TLS certificate SHA-256: {format_fingerprint(self.tls_info.fingerprint)}")
+        if is_loopback_host(urlsplit(self.config.base_url).hostname or ""):
+            self.warnings.append(
+                "gate.public_url is not set: pairing links point at loopback; phones can't reach them."
+            )
+        for w in self.warnings:
+            typer.secho(f"WARNING: {w}", fg=typer.colors.RED, err=True)
+        typer.echo("Pair a device with:  ollamagate pair")
+
+    async def start(self) -> RunningGate:
+        from . import notify
+        from .admin.ipc import start_control_server
+
+        try:
+            control = await start_control_server(self.config.config_dir, self.admin.dispatch)
+        except (RuntimeError, OSError) as exc:
+            typer.secho(str(exc), fg=typer.colors.RED, err=True)
+            raise typer.Exit(1) from None
+        server_task = asyncio.ensure_future(self.server.serve(sockets=[self.sock]))
+        upkeep = asyncio.ensure_future(_maintenance(self.config, self.server, self.tls_info))
+        notifier = notify.attach(self.state, self.config.notify)
+        notify_task = asyncio.ensure_future(notifier.run()) if notifier else None
+        return RunningGate(server_task, [upkeep, *([notify_task] if notify_task else [])], control)
+
+
+@dataclass
+class RunningGate:
+    server_task: Any
+    background: list[Any]
+    control: Any
+
+    async def stop(self) -> None:
+        for task in self.background:
+            task.cancel()
+        await self.control.close()
+
+
+def prepare(config: Config, no_tui: bool, log_lines: Any, upstream_transport: Any = None, ban_list: Any = None) -> Gate:
+    """Everything before serving; exits with a clear message on bad TLS, GeoIP or network setup.
+
+    ``upstream_transport`` is the in-process hop to the hub and ``ban_list`` the hub's, when both run
+    in one process (``ultraollama serve``).
+    """
+    from . import doctor, geoip
+    from .admin.service import Admin
     from .network import apply_network_mode
+    from .server.app import create_app
+    from .server.runner import build_server, prepare_tls
+    from .state import State
 
     try:
         network_notes = apply_network_mode(config).notes
     except ConfigError as exc:
         typer.secho(f"Network setup error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from None
-    log_lines: deque[str] = deque(maxlen=200)
-    configure_logging(no_tui, log_lines)
-
     for note in network_notes:
         log_lines.append(f"network: {note}")
-    state = State(config.logging.audit_size, config.logging.request_log_size)
-    from . import geoip
-
+    state = State(config.logging.audit_size, config.logging.request_log_size, bans=ban_list)
     try:
         state.geo = geoip.load(config.geoip)
     except (OSError, ValueError) as exc:  # fail closed: country rules must not silently vanish
@@ -129,7 +243,7 @@ def serve(
         from .server.tls import ClientCA
 
         client_ca = ClientCA()
-    app = create_app(config, state, fingerprint=fingerprint, client_ca=client_ca)
+    app = create_app(config, state, fingerprint=fingerprint, client_ca=client_ca, upstream_transport=upstream_transport)
     try:
         server = build_server(config, app, state, tls_info, own_logging=no_tui, client_ca=client_ca)
     except (OSError, ValueError) as exc:  # e.g. certificate and key don't match
@@ -144,67 +258,7 @@ def serve(
             for line in log_lines:
                 typer.echo(line, err=True)
         raise typer.Exit(1) from None
-
-    if no_tui:
-        typer.echo(f"OllamaGate listening on {config.base_url}")
-        for note in network_notes:
-            typer.echo(f"  {note}")
-        if tls_info:
-            typer.echo(f"TLS certificate SHA-256: {format_fingerprint(tls_info.fingerprint)}")
-        from urllib.parse import urlsplit
-
-        if is_loopback_host(urlsplit(config.base_url).hostname or ""):
-            warnings.append("gate.public_url is not set: pairing links point at loopback; phones can't reach them.")
-        for w in warnings:
-            typer.secho(f"WARNING: {w}", fg=typer.colors.RED, err=True)
-        typer.echo("Pair a device with:  ollamagate pair")
-
-    async def main() -> None:
-        try:
-            control = await start_control_server(config.config_dir, admin.dispatch)
-        except (RuntimeError, OSError) as exc:
-            typer.secho(str(exc), fg=typer.colors.RED, err=True)
-            raise typer.Exit(1) from None
-        server_task = asyncio.ensure_future(server.serve(sockets=[sock]))
-        upkeep = asyncio.ensure_future(_maintenance(config, server, tls_info))
-        from . import notify
-
-        notifier = notify.attach(state, config.notify)
-        notify_task = asyncio.ensure_future(notifier.run()) if notifier else None
-        try:
-            if not no_tui:
-                from .tui.app import GateTUI
-
-                tui = GateTUI(
-                    admin, services=server_task, warnings=warnings, log_lines=log_lines, ollama_url=config.gate_upstream
-                )
-                crashed = None
-                try:
-                    await tui.run_async()
-                except Exception as exc:  # noqa: BLE001
-                    crashed = exc
-                if tui.quit_confirmed or server_task.done():
-                    server.should_exit = True  # the owner quit (or the server already stopped)
-                else:
-                    # The TUI died on its own. Devices live in memory, so stopping the server
-                    # would disconnect everyone: keep serving headless instead.
-                    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, force=True)
-                    for line in log_lines:
-                        typer.echo(line, err=True)
-                    typer.secho(
-                        f"The admin TUI stopped unexpectedly ({crashed!r}); the server keeps running headless. "
-                        "Use the CLI commands (ollamagate devices ...) or Ctrl+C to stop.",
-                        fg=typer.colors.RED,
-                        err=True,
-                    )
-            await server_task
-        finally:
-            upkeep.cancel()
-            if notify_task is not None:
-                notify_task.cancel()
-            await control.close()
-
-    asyncio.run(main())
+    return Gate(config, state, app, server, sock, admin, tls_info, fingerprint, warnings, network_notes)
 
 
 async def _maintenance(config: Config, server: Any, tls_info: Any) -> None:

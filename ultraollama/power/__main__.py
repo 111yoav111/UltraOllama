@@ -16,6 +16,7 @@ import logging
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,7 @@ from .cli_common import (
     ts,
     tunnel_test_lines,
 )
+from .config import Config
 
 cli = typer.Typer(add_completion=False, no_args_is_help=True, help="OllamaPower - cluster-boosted Ollama")
 nodes_cli = typer.Typer(no_args_is_help=True, help="Helpers known to the hub")
@@ -275,12 +277,102 @@ def hub(
     ),
 ) -> None:
     """Run the hub: the Ollama-compatible front door, the queue, the control plane and the TUI."""
+    config = load(config_path)
+    refuse_root(allow_root, "hub")
+    log_lines: deque[str] = deque(maxlen=200)
+    configure_logging(config.logging.level, None if no_tui else log_lines)
+    the_hub = prepare_hub(config, i_know)
+    if no_tui:
+        the_hub.print_banner()
+
+    async def main() -> None:
+        running = await the_hub.start()
+        try:
+            if not no_tui:
+                await _run_hub_tui(the_hub.hub, the_hub.server, running.server_task, log_lines, config.logging.level)
+            await running.server_task
+        finally:
+            await running.stop()
+
+    asyncio.run(main())
+
+
+@dataclass
+class PreparedHub:
+    """A prepared hub: state loaded, key ready, the front door's socket bound. ``start()`` serves."""
+
+    config: Config
+    hub: Any
+    app: Any
+    server: Any
+    sock: Any
+    control_sock: Any
+    key: Any
+    token: str | None
+    state: Any
+    events: Any
+
+    def print_banner(self) -> None:
+        from .agent.pinning import format_fingerprint
+        from .core.encrypt_layer import public_key_fingerprint
+
+        config = self.config
+        typer.echo(f"OllamaPower {__version__}: front door {config.frontdoor_url} -> Ollama {config.ollama.url}")
+        if self.control_sock is not None:
+            fingerprint = format_fingerprint(public_key_fingerprint(self.key.public_key()))
+            typer.echo(f"Helpers connect to port {config.control.port}; hub key fingerprint:\n  {fingerprint}")
+        typer.echo(f"Try it: curl {config.frontdoor_url}/api/tags   (and `ollamapower status` in another terminal)")
+
+    async def start(self) -> RunningHub:
+        from .admin.ipc import start_control_server
+        from .admin.service import Admin
+        from .core.encrypt_layer import public_key_fingerprint
+
+        config, the_hub = self.config, self.hub
+        log = logging.getLogger("ollamapower")
+        try:
+            control = await start_control_server(config.config_dir, Admin(the_hub).dispatch)
+        except RuntimeError as exc:
+            typer.secho(str(exc), fg=typer.colors.RED, err=True)
+            raise typer.Exit(1) from None
+        if self.control_sock is not None:
+            await the_hub.start_control(self.key, self.token, sock=self.control_sock)
+        else:
+            the_hub.fingerprint = public_key_fingerprint(self.key.public_key())
+        the_hub.event("hub_start", version=__version__, frontdoor=config.frontdoor_url, ollama=config.ollama.url)
+        log.info("front door on %s -> Ollama at %s", config.frontdoor_url, config.ollama.url)
+        for warning in the_hub.warnings():
+            log.warning("%s", warning)
+        server_task = asyncio.ensure_future(self.server.serve(sockets=[self.sock]))
+        return RunningHub(self, control, server_task)
+
+
+@dataclass
+class RunningHub:
+    prepared: PreparedHub
+    control: Any
+    server_task: Any
+
+    async def stop(self) -> None:
+        p = self.prepared
+        await p.hub.stop_control()
+        await self.control.close()
+        try:
+            await p.state.flush()
+        except OSError as exc:
+            logging.getLogger("ollamapower").error("could not save state: %s", exc)
+        p.hub.event("hub_stop")
+        p.events.close()
+
+
+def prepare_hub(config: Config, i_know: bool = False, gate_in_front: bool = False) -> PreparedHub:
+    """Everything before serving; exits with a clear message on a bad setup or a busy port.
+
+    ``gate_in_front``: the gate runs in this process, so remote devices come in through its
+    authentication and the front door itself stays on loopback for this machine's clients.
+    """
     from ..common.netsock import address_in_use, listen_socket
-    from .admin.ipc import start_control_server
-    from .admin.service import Admin
-    from .agent.pinning import format_fingerprint
     from .config import is_loopback_host
-    from .core.encrypt_layer import public_key_fingerprint
     from .eventlog import EventLog, NullEventLog
     from .files import load_or_create_hub_key, private_dir, token_fix, token_problem
     from .hub.frontdoor.app import create_app
@@ -288,13 +380,12 @@ def hub(
     from .hub.runtime import Hub
     from .state import StateError, StateStore
 
-    config = load(config_path)
-    refuse_root(allow_root, "hub")
     if not is_loopback_host(config.hub.host):
         if not i_know:
+            remote = "the gate already serves remote devices" if gate_in_front else "use the gate for remote access"
             typer.secho(
                 f"Refusing to listen on {config.hub.host}: the front door has no authentication, so anyone on that "
-                'network could use your models. Keep hub.host = "127.0.0.1" (use OllamaGate for remote access), '
+                f'network could use your models. Keep hub.host = "127.0.0.1" ({remote}), '
                 "or pass --i-know-what-im-doing.",
                 fg=typer.colors.RED,
                 err=True,
@@ -302,10 +393,7 @@ def hub(
             raise typer.Exit(2)
         typer.secho(f"WARNING: the front door listens on {config.hub.host} without authentication.", fg="red", err=True)
 
-    log_lines: deque[str] = deque(maxlen=200)
-    configure_logging(config.logging.level, None if no_tui else log_lines)
     log = logging.getLogger("ollamapower")
-
     try:
         private_dir(config.config_dir)
         state = StateStore(config.state_path)
@@ -348,43 +436,7 @@ def hub(
         except OSError as exc:
             typer.secho(f"Cannot open the control plane on port {config.control.port}: {exc}", fg="red", err=True)
             raise typer.Exit(1) from None
-    fingerprint = format_fingerprint(public_key_fingerprint(key.public_key()))
-    if no_tui:
-        typer.echo(f"OllamaPower {__version__}: front door {config.frontdoor_url} -> Ollama {config.ollama.url}")
-        if control_sock is not None:
-            typer.echo(f"Helpers connect to port {config.control.port}; hub key fingerprint:\n  {fingerprint}")
-        typer.echo(f"Try it: curl {config.frontdoor_url}/api/tags   (and `ollamapower status` in another terminal)")
-
-    async def main() -> None:
-        try:
-            control = await start_control_server(config.config_dir, Admin(the_hub).dispatch)
-        except RuntimeError as exc:
-            typer.secho(str(exc), fg=typer.colors.RED, err=True)
-            raise typer.Exit(1) from None
-        if control_sock is not None:
-            await the_hub.start_control(key, token, sock=control_sock)
-        else:
-            the_hub.fingerprint = public_key_fingerprint(key.public_key())
-        the_hub.event("hub_start", version=__version__, frontdoor=config.frontdoor_url, ollama=config.ollama.url)
-        log.info("front door on %s -> Ollama at %s", config.frontdoor_url, config.ollama.url)
-        for warning in the_hub.warnings():
-            log.warning("%s", warning)
-        server_task = asyncio.ensure_future(server.serve(sockets=[sock]))
-        try:
-            if not no_tui:
-                await _run_hub_tui(the_hub, server, server_task, log_lines, config.logging.level)
-            await server_task
-        finally:
-            await the_hub.stop_control()
-            await control.close()
-            try:
-                await state.flush()
-            except OSError as exc:
-                log.error("could not save state: %s", exc)
-            the_hub.event("hub_stop")
-            events.close()
-
-    asyncio.run(main())
+    return PreparedHub(config, the_hub, app, server, sock, control_sock, key, token, state, events)
 
 
 def _control_socket(host: str, port: int) -> Any:
