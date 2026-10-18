@@ -6,10 +6,10 @@ import asyncio
 import contextlib
 import datetime
 import json
-from dataclasses import asdict
 import logging
 import time
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from typing import Any, AsyncIterator
 
 import httpx
@@ -25,24 +25,21 @@ from ..config import Config
 from ..state import RequestLogEntry, State
 from ..textsafe import safe_text
 from . import auth, pairing
+from .app_routes import register_app_routes
 from .body import BodyTooLarge, read_body_limited
 from .netutil import parse_networks, resolve_client_ip
-from .protocol import CLIENT_CERT_SCOPE
-from .tls import ClientCA
-from .app_routes import register_app_routes
 from .pairing_routes import register_pairing_routes
 from .policy import (
     ACCOUNTED_ENDPOINTS,
+    SCRUBBED_PATHS,
     EndpointKind,
     apply_body_policy,
     classify_endpoint,
-    SCRUBBED_PATHS,
     filter_model_list,
     model_allowed,
     scrub_response,
 )
-from .queue import PriorityGate, Ticket
-from .usage import UsageCounter
+from .protocol import CLIENT_CERT_SCOPE
 from .proxy import (
     ClientGone,
     ProxyStreamResponse,
@@ -52,6 +49,9 @@ from .proxy import (
     open_upstream,
     race_kill,
 )
+from .queue import PriorityGate, Ticket
+from .tls import ClientCA
+from .usage import UsageCounter
 
 log = logging.getLogger("ollamagate.app")
 
@@ -450,7 +450,7 @@ def create_app(
             except BodyTooLarge:
                 finish("rejected", 413, 0)
                 return error(413, "request body too large")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 finish("rejected", 408, 0)
                 return error(408, "request body timeout")
             except ClientDisconnect:
@@ -492,7 +492,7 @@ def create_app(
                         race_kill(gate.acquire(limits.priority, ticket), stream, request.receive),
                         config.server.queue_timeout,
                     )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 state.audit_noisy("limit_queue", ip=ip, device_id=device.id)
                 finish("rejected", 503, 0)
                 return error(503, "server busy, try again shortly", {"Retry-After": "10"})

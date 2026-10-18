@@ -157,8 +157,8 @@ def check_tls(config: Config) -> list[Finding]:
         findings.append(Finding("error", f"Private key {key_path} is missing", "Check tls.key_file."))
     elif not _owner_only(key_path):
         findings.append(Finding("warn", f"{key_path} is readable by other users", f"chmod 600 {key_path}"))
-    not_after = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=dt.timezone.utc)
-    days = (not_after - dt.datetime.now(dt.timezone.utc)).days
+    not_after = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=dt.UTC)
+    days = (not_after - dt.datetime.now(dt.UTC)).days
     if days < 0:
         findings.append(
             Finding("error", "The TLS certificate has expired", "Renew it (certbot renew / tailscale cert).")

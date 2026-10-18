@@ -12,7 +12,7 @@ import datetime as dt
 import logging
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import typer
 
@@ -28,15 +28,15 @@ LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 ConfigOption = typer.Option(None, "--config", "-c", help="Path to config.toml", exists=True, dir_okay=False)
 
 
-def _load(config_path: Optional[Path]) -> Config:
+def _load(config_path: Path | None) -> Config:
     try:
         return load_config(config_path)
     except ConfigError as exc:
         typer.secho(f"Config error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
 
 
-def _call(config_path: Optional[Path], cmd: str, **args: Any) -> Any:
+def _call(config_path: Path | None, cmd: str, **args: Any) -> Any:
     from .admin.ipc import AdminError, ControlClient, NotRunning
 
     config = _load(config_path)
@@ -45,10 +45,10 @@ def _call(config_path: Optional[Path], cmd: str, **args: Any) -> Any:
             return client.call(cmd, **args)
     except NotRunning as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(3)
+        raise typer.Exit(3) from None
     except AdminError as exc:
         typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
 
 def _ts(value: float | None) -> str:
@@ -62,7 +62,7 @@ def _ts(value: float | None) -> str:
 
 @cli.command()
 def serve(
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
     no_tui: bool = typer.Option(False, "--no-tui", help="Run headless (manage it with the CLI commands)"),
     allow_root: bool = typer.Option(False, "--allow-root", help="Run even as root/Administrator (not recommended)"),
 ) -> None:
@@ -95,7 +95,7 @@ def serve(
         network_notes = apply_network_mode(config).notes
     except ConfigError as exc:
         typer.secho(f"Network setup error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     log_lines: deque[str] = deque(maxlen=200)
     configure_logging(no_tui, log_lines)
 
@@ -108,12 +108,12 @@ def serve(
         state.geo = geoip.load(config.geoip)
     except (OSError, ValueError) as exc:  # fail closed: country rules must not silently vanish
         typer.secho(f"GeoIP database error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     try:
         tls_info = prepare_tls(config)
     except (OSError, ValueError) as exc:  # missing/unreadable/invalid certificate or key
         typer.secho(f"TLS setup error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     # Only a self-signed certificate is pinned in pairing links; CA-issued ones
     # (Tailscale, Let's Encrypt) are renewed and reloaded, so a pin would go stale.
     fingerprint = tls_info.fingerprint if tls_info and config.tls.mode == "self-signed" else None
@@ -130,7 +130,7 @@ def serve(
         server = build_server(config, app, state, tls_info, own_logging=no_tui, client_ca=client_ca)
     except (OSError, ValueError) as exc:  # e.g. certificate and key don't match
         typer.secho(f"TLS setup error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     admin = Admin(state, config, fingerprint)
     # Bind now, so "address in use" is reported before any TUI takes over the terminal.
     try:
@@ -139,7 +139,7 @@ def serve(
         if not no_tui:
             for line in log_lines:
                 typer.echo(line, err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     if no_tui:
         typer.echo(f"OllamaGate listening on {config.base_url}")
@@ -160,7 +160,7 @@ def serve(
             control = await start_control_server(config.config_dir, admin.dispatch)
         except (RuntimeError, OSError) as exc:
             typer.secho(str(exc), fg=typer.colors.RED, err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(1) from None
         server_task = asyncio.ensure_future(server.serve(sockets=[sock]))
         upkeep = asyncio.ensure_future(_maintenance(config, server, tls_info))
         from . import notify
@@ -260,11 +260,11 @@ class _BufferHandler(logging.Handler):
 
 @cli.command()
 def pair(
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
     method: list[str] = typer.Option(
         [], "--method", "-m", help="Pairing method(s) to enable: code, qr, link (default: all)"
     ),
-    ttl: Optional[int] = typer.Option(None, "--ttl", help="Window lifetime in seconds (default from config)"),
+    ttl: int | None = typer.Option(None, "--ttl", help="Window lifetime in seconds (default from config)"),
     wait: bool = typer.Option(True, "--wait/--no-wait", help="Wait until a device pairs or the window closes"),
     cancel: bool = typer.Option(False, "--cancel", help="Close the currently open pairing window"),
 ) -> None:
@@ -321,7 +321,7 @@ def pair(
 
 
 @devices_cli.command("list")
-def devices_list(config_path: Optional[Path] = ConfigOption) -> None:
+def devices_list(config_path: Path | None = ConfigOption) -> None:
     """List paired devices."""
     devices = _call(config_path, "devices.list")
     if not devices:
@@ -364,20 +364,20 @@ def _print_device(d: dict[str, Any]) -> None:
 
 
 @devices_cli.command("show")
-def devices_show(device_id: str, config_path: Optional[Path] = ConfigOption) -> None:
+def devices_show(device_id: str, config_path: Path | None = ConfigOption) -> None:
     """Show everything known about a device."""
     _print_device(_call(config_path, "devices.show", ref=device_id))
 
 
 @devices_cli.command("rename")
-def devices_rename(device_id: str, name: str, config_path: Optional[Path] = ConfigOption) -> None:
+def devices_rename(device_id: str, name: str, config_path: Path | None = ConfigOption) -> None:
     """Rename a device."""
     d = _call(config_path, "devices.rename", ref=device_id, name=name)
     typer.echo(f"Renamed to {safe(d['name'])!r}.")
 
 
 @devices_cli.command("notes")
-def devices_notes(device_id: str, notes: str, config_path: Optional[Path] = ConfigOption) -> None:
+def devices_notes(device_id: str, notes: str, config_path: Path | None = ConfigOption) -> None:
     """Set free-text notes on a device."""
     _call(config_path, "devices.notes", ref=device_id, notes=notes)
     typer.echo("Notes saved.")
@@ -386,7 +386,7 @@ def devices_notes(device_id: str, notes: str, config_path: Optional[Path] = Conf
 @devices_cli.command("revoke")
 def devices_revoke(
     device_id: str,
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
     yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask for confirmation"),
 ) -> None:
     """Revoke a device (it must pair again). Cuts its active streams."""
@@ -399,7 +399,7 @@ def devices_revoke(
 @devices_cli.command("rotate")
 def devices_rotate(
     device_id: str,
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
     grace: int = typer.Option(0, "--grace", help="Seconds the old token keeps working"),
 ) -> None:
     """Issue a new token for a device (shown once)."""
@@ -411,14 +411,14 @@ def devices_rotate(
 
 
 @devices_cli.command("suspend")
-def devices_suspend(device_id: str, config_path: Optional[Path] = ConfigOption) -> None:
+def devices_suspend(device_id: str, config_path: Path | None = ConfigOption) -> None:
     """Temporarily block a device without deleting it."""
     d = _call(config_path, "devices.suspend", ref=device_id)
     typer.echo(f"Suspended {safe(d['name'])!r}.")
 
 
 @devices_cli.command("resume")
-def devices_resume(device_id: str, config_path: Optional[Path] = ConfigOption) -> None:
+def devices_resume(device_id: str, config_path: Path | None = ConfigOption) -> None:
     """Resume a suspended device."""
     d = _call(config_path, "devices.resume", ref=device_id)
     typer.echo(f"Resumed {safe(d['name'])!r}.")
@@ -428,7 +428,7 @@ def devices_resume(device_id: str, config_path: Optional[Path] = ConfigOption) -
 def devices_expiry(
     device_id: str,
     expiry: str = typer.Argument(..., help="never, 1d, 7d, 30d, or a number of seconds"),
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
 ) -> None:
     """Set when a device's token expires."""
     value: Any = int(expiry) if expiry.isascii() and expiry.isdigit() else expiry
@@ -440,7 +440,7 @@ def devices_expiry(
 def devices_model_management(
     device_id: str,
     allow: bool = typer.Option(..., "--allow/--deny", help="Allow or deny pull/push/delete/create/copy"),
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
 ) -> None:
     """Grant or revoke access to Ollama's model management endpoints."""
     d = _call(config_path, "devices.model_management", ref=device_id, allowed=allow)
@@ -448,7 +448,7 @@ def devices_model_management(
 
 
 @cli.command()
-def status(config_path: Optional[Path] = ConfigOption) -> None:
+def status(config_path: Path | None = ConfigOption) -> None:
     """Show the dashboard: URL, devices, streams, requests, pairing and lockdown state."""
     d = _call(config_path, "dashboard")
     pairing_state = (
@@ -476,7 +476,7 @@ def status(config_path: Optional[Path] = ConfigOption) -> None:
 @cli.command()
 def lockdown(
     state: str = typer.Argument(..., help="on or off"),
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
 ) -> None:
     """Reject all traffic and close pairing (on), or resume (off). Devices are kept."""
     if state not in ("on", "off"):
@@ -494,14 +494,14 @@ cli.add_typer(settings_cli, name="settings")
 
 
 @settings_cli.command("list")
-def settings_list(config_path: Optional[Path] = ConfigOption) -> None:
+def settings_list(config_path: Path | None = ConfigOption) -> None:
     """Show settings that can be changed while running."""
     for key, value in _call(config_path, "settings.get").items():
         typer.echo(f"{key:32} {safe(value)}")
 
 
 @settings_cli.command("set")
-def settings_set(key: str, value: str, config_path: Optional[Path] = ConfigOption) -> None:
+def settings_set(key: str, value: str, config_path: Path | None = ConfigOption) -> None:
     """Change a runtime setting (lasts until restart; edit config.toml to keep it)."""
     _call(config_path, "settings.set", key=key, value=value)
     typer.echo(f"{key} = {value}")
@@ -510,15 +510,15 @@ def settings_set(key: str, value: str, config_path: Optional[Path] = ConfigOptio
 @devices_cli.command("limits")
 def devices_limits(
     device_id: str,
-    config_path: Optional[Path] = ConfigOption,
-    tokens_per_day: Optional[int] = typer.Option(None, help="0 = unlimited"),
-    tokens_per_month: Optional[int] = typer.Option(None, help="0 = unlimited"),
-    requests_per_minute: Optional[int] = typer.Option(None, help="0 = unlimited"),
-    max_concurrent: Optional[int] = typer.Option(None),
-    max_num_ctx: Optional[int] = typer.Option(None, help="0 = don't clamp"),
-    max_num_predict: Optional[int] = typer.Option(None, help="0 = don't clamp"),
-    allowed_models: Optional[str] = typer.Option(None, help='comma-separated; "" = all models'),
-    priority: Optional[str] = typer.Option(None, help="low, normal or high"),
+    config_path: Path | None = ConfigOption,
+    tokens_per_day: int | None = typer.Option(None, help="0 = unlimited"),
+    tokens_per_month: int | None = typer.Option(None, help="0 = unlimited"),
+    requests_per_minute: int | None = typer.Option(None, help="0 = unlimited"),
+    max_concurrent: int | None = typer.Option(None),
+    max_num_ctx: int | None = typer.Option(None, help="0 = don't clamp"),
+    max_num_predict: int | None = typer.Option(None, help="0 = don't clamp"),
+    allowed_models: str | None = typer.Option(None, help='comma-separated; "" = all models'),
+    priority: str | None = typer.Option(None, help="low, normal or high"),
 ) -> None:
     """Show or change a device's limits (changes last until restart)."""
     changes = {
@@ -550,8 +550,8 @@ def devices_limits(
 @devices_cli.command("ban-ip")
 def devices_ban_ip(
     device_id: str,
-    config_path: Optional[Path] = ConfigOption,
-    seconds: Optional[int] = typer.Option(None, help="ban duration (default: until lifted)"),
+    config_path: Path | None = ConfigOption,
+    seconds: int | None = typer.Option(None, help="ban duration (default: until lifted)"),
 ) -> None:
     """Ban the IP a device last connected from, and suspend the device."""
     r = _call(config_path, "devices.ban_ip", ref=device_id, seconds=seconds)
@@ -563,7 +563,7 @@ cli.add_typer(bans_cli, name="bans")
 
 
 @bans_cli.command("list")
-def bans_list(config_path: Optional[Path] = ConfigOption) -> None:
+def bans_list(config_path: Path | None = ConfigOption) -> None:
     """List active bans."""
     bans = _call(config_path, "bans.list")
     if not bans:
@@ -578,8 +578,8 @@ def bans_list(config_path: Optional[Path] = ConfigOption) -> None:
 @bans_cli.command("add")
 def bans_add(
     ip: str,
-    config_path: Optional[Path] = ConfigOption,
-    seconds: Optional[int] = typer.Option(None, help="ban duration (default: until lifted)"),
+    config_path: Path | None = ConfigOption,
+    seconds: int | None = typer.Option(None, help="ban duration (default: until lifted)"),
     reason: str = typer.Option("manual", help="note for the audit log"),
 ) -> None:
     """Ban an IP address (IPv6: its whole /64)."""
@@ -588,7 +588,7 @@ def bans_add(
 
 
 @bans_cli.command("remove")
-def bans_remove(ip: str, config_path: Optional[Path] = ConfigOption) -> None:
+def bans_remove(ip: str, config_path: Path | None = ConfigOption) -> None:
     """Lift a ban."""
     r = _call(config_path, "bans.remove", ip=ip)
     typer.echo("Ban lifted." if r["removed"] else "No such ban.")
@@ -617,7 +617,7 @@ def _run_commands(commands: list[list[str]], dry_run: bool) -> None:
 
 @service_cli.command("install")
 def service_install(
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
     dry_run: bool = typer.Option(False, "--dry-run", help="Only show what would be written and run"),
 ) -> None:
     """Install and start OllamaGate as a service for the current user (headless)."""
@@ -636,7 +636,7 @@ def service_install(
                 service.write_service_file(p)
     except (ValueError, RuntimeError, OSError) as exc:
         typer.secho(f"Cannot install the service: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
     _run_commands(p.activate, dry_run)
     typer.echo("Note: restarting the service forgets every device (state is in memory); they must pair again.")
 
@@ -660,9 +660,9 @@ def service_uninstall(dry_run: bool = typer.Option(False, "--dry-run")) -> None:
 
 @cli.command()
 def audit(
-    config_path: Optional[Path] = ConfigOption,
+    config_path: Path | None = ConfigOption,
     limit: int = typer.Option(50, "--limit", "-n"),
-    event: Optional[str] = typer.Option(None, "--event", "-e", help="Filter by event prefix, e.g. pairing"),
+    event: str | None = typer.Option(None, "--event", "-e", help="Filter by event prefix, e.g. pairing"),
 ) -> None:
     """Show recent audit log entries."""
     for e in _call(config_path, "audit.list", limit=limit, event=event):
@@ -672,7 +672,7 @@ def audit(
 
 
 @cli.command()
-def doctor(config_path: Optional[Path] = ConfigOption) -> None:
+def doctor(config_path: Path | None = ConfigOption) -> None:
     """Check for insecure setups (Ollama exposure, file permissions, TLS)."""
     from . import doctor as doc
 

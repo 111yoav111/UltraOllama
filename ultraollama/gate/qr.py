@@ -35,8 +35,8 @@ def render_text(data: str, invert: bool = True, border: int = 2) -> str:
     if not invert:
         chars = {k: {"█": " ", " ": "█", "▄": "▀", "▀": "▄"}[v] for k, v in chars.items()}
     lines = []
-    for top, bottom in zip(matrix[0::2], matrix[1::2]):
-        lines.append("".join(chars[(t, b)] for t, b in zip(top, bottom)))
+    for top, bottom in zip(matrix[0::2], matrix[1::2], strict=False):
+        lines.append("".join(chars[(t, b)] for t, b in zip(top, bottom, strict=False)))
     return "\n".join(lines)
 
 

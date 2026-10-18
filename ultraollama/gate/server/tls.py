@@ -62,7 +62,7 @@ def generate_self_signed(cert_path: Path, key_path: Path, sans: list[str]) -> No
     names = [str(e.value) for e in entries if str(e.value) not in ("localhost", "127.0.0.1", "::1")]
     cn = names[0] if names else "localhost"
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn[:64])])
-    now = dt.datetime.now(dt.timezone.utc)
+    now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -106,8 +106,8 @@ def _needs_renewal(cert_path: Path, sans: list[str]) -> bool:
         return True
     not_after = getattr(cert, "not_valid_after_utc", None)
     if not_after is None:  # cryptography < 42 returns a naive UTC datetime
-        not_after = cert.not_valid_after.replace(tzinfo=dt.timezone.utc)
-    remaining = not_after - dt.datetime.now(dt.timezone.utc)
+        not_after = cert.not_valid_after.replace(tzinfo=dt.UTC)
+    remaining = not_after - dt.datetime.now(dt.UTC)
     if remaining < dt.timedelta(days=RENEW_BEFORE_DAYS):
         return True
     try:
@@ -196,7 +196,7 @@ class ClientCA:
         # verification and abort the handshake, locking the device out of /pair.
         cn = f"OllamaGate device CA {secrets.token_hex(4)}"
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
-        now = dt.datetime.now(dt.timezone.utc)
+        now = dt.datetime.now(dt.UTC)
         self.cert = (
             x509.CertificateBuilder()
             .subject_name(name)
@@ -235,7 +235,7 @@ class ClientCA:
     def issue(self, label: str) -> ClientCert:
         """A certificate for one device. ``label`` only names the .p12 on the device."""
         key = ec.generate_private_key(ec.SECP256R1())
-        now = dt.datetime.now(dt.timezone.utc)
+        now = dt.datetime.now(dt.UTC)
         # A random subject: nothing in the certificate identifies the device.
         subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, secrets.token_hex(8))])
         cert = (

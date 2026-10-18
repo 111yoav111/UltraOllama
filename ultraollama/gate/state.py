@@ -66,7 +66,7 @@ class DeviceLimits:
     priority: str = "normal"
 
     @classmethod
-    def from_config(cls, limits: Any) -> "DeviceLimits":
+    def from_config(cls, limits: Any) -> DeviceLimits:
         return cls(
             tokens_per_day=limits.tokens_per_day,
             tokens_per_month=limits.tokens_per_month,
@@ -102,7 +102,7 @@ class Device:
     user_agent: str = ""
     allow_model_management: bool = False
     limits: DeviceLimits = field(default_factory=DeviceLimits)
-    ip_history: "OrderedDict[str, IPRecord]" = field(default_factory=OrderedDict)
+    ip_history: OrderedDict[str, IPRecord] = field(default_factory=OrderedDict)
 
 
 class WindowState(str, enum.Enum):

@@ -17,12 +17,12 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
 from ..config import Config
+from ..ratelimit import RateLimiter, client_key
 from ..state import DeviceLimits, State
 from . import pairing
-from .tls import ClientCA
 from .app_routes import session_cookie_header
 from .body import BodyTooLarge, read_body_limited
-from ..ratelimit import RateLimiter, client_key
+from .tls import ClientCA
 
 MAX_CLAIM_BODY = 4096
 SESSION_MAX_AGE = 400 * 86400  # browsers cap cookies at 400 days; the token itself decides
@@ -106,7 +106,7 @@ def register_pairing_routes(
             body = await asyncio.wait_for(read_body_limited(request, MAX_CLAIM_BODY), config.server.body_timeout)
         except BodyTooLarge:
             return _json(413, {"error": "request too large"})
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return _json(408, {"error": "request body timeout"})
         except ClientDisconnect:
             return Response(status_code=499)

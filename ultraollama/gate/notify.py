@@ -129,7 +129,7 @@ class Notifier:
             while True:
                 try:
                     item = await asyncio.wait_for(self.queue.get(), SUMMARY_INTERVAL / 4)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     item = None
                 now = time.monotonic()
                 if now - self._last_summary >= SUMMARY_INTERVAL:

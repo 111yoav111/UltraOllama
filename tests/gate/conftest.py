@@ -40,7 +40,7 @@ class ThreadedServer:
         self.server = server
         self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.sock]}, daemon=True)
 
-    def start(self) -> "ThreadedServer":
+    def start(self) -> ThreadedServer:
         self.thread.start()
         deadline = time.time() + 10
         while not self.server.started:

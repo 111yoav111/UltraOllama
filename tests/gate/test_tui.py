@@ -6,13 +6,12 @@ import asyncio
 import os
 
 import pytest
+from textual.widgets import TabbedContent
 
 from ultraollama.gate.admin.service import Admin
 from ultraollama.gate.config import Config
 from ultraollama.gate.server import auth, pairing
 from ultraollama.gate.state import DeviceStatus, State
-from textual.widgets import TabbedContent
-
 from ultraollama.gate.tui.app import GateTUI
 from ultraollama.gate.tui.widgets import ConfirmScreen
 

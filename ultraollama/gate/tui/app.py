@@ -13,9 +13,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from urllib.parse import urlsplit
 from collections import deque
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 import httpx
 from rich.console import Group
@@ -28,8 +28,8 @@ from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Sta
 
 from .. import qr
 from ..admin.ipc import AdminError
-from ..config import is_loopback_host
 from ..admin.service import RUNTIME_SETTINGS, Admin
+from ..config import is_loopback_host
 from ..ollama_status import OllamaStatus, human_bytes, probe
 from ..server.tls import format_fingerprint
 from ..textsafe import safe
@@ -352,7 +352,7 @@ class GateTUI(App[None]):
         if current == [key for key, _ in rows]:
             # Same devices in the same order: update cells in place (cursor stays put).
             for key, cells in rows:
-                for column, cell in zip(self._device_columns, cells):
+                for column, cell in zip(self._device_columns, cells, strict=False):
                     table.update_cell(key, column, cell)
             return
         selected = self._selected_device_id()

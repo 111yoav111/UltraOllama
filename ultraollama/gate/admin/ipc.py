@@ -140,7 +140,7 @@ async def _serve_connection(
         while True:
             try:
                 line = await asyncio.wait_for(reader.readline(), IDLE_TIMEOUT)
-            except (asyncio.TimeoutError, asyncio.LimitOverrunError, ValueError):
+            except (TimeoutError, asyncio.LimitOverrunError, ValueError):
                 break
             if not line:
                 break
@@ -253,7 +253,7 @@ class ControlClient:
         self._init(run_dir(config_dir) / "admin.json", timeout)
 
     @classmethod
-    def from_info_file(cls, info_path: Path, timeout: float = 10.0) -> "ControlClient":
+    def from_info_file(cls, info_path: Path, timeout: float = 10.0) -> ControlClient:
         client = cls.__new__(cls)
         client._init(info_path, timeout)
         return client
@@ -319,7 +319,7 @@ class ControlClient:
             self._sock.close()
             self._sock = None
 
-    def __enter__(self) -> "ControlClient":
+    def __enter__(self) -> ControlClient:
         return self
 
     def __exit__(self, *exc: object) -> None:

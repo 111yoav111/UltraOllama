@@ -193,7 +193,7 @@ class ProxyStreamResponse(Response):
 
         try:
             await asyncio.wait_for(deliver(), TRAILER_TIMEOUT)
-        except (asyncio.TimeoutError, OSError):
+        except (TimeoutError, OSError):
             pass
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

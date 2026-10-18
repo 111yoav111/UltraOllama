@@ -181,7 +181,7 @@ def claim(
     user_agent: str,
     now: float | None = None,
     allow_model_management: bool = False,
-    limits: "DeviceLimits | None" = None,
+    limits: DeviceLimits | None = None,
     client_ca: ClientCA | None = None,
 ) -> ClaimResult:
     """Try to pair a device. ``kind`` is "code" (typed code) or "link" (URL secret).

@@ -150,7 +150,9 @@ def test_ndjson_usage_from_final_line_even_split_across_chunks():
 def test_sse_usage_chunk():
     c = UsageCounter("text/event-stream", 0)
     c.feed(
-        b'data: {"choices":[{}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":6}}\n\ndata: [DONE]\n\n'
+        b'data: {"choices":[{}]}\n\n'
+        b'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":6}}\n\n'
+        b"data: [DONE]\n\n"
     )
     u = c.result()
     assert (u.prompt_tokens, u.completion_tokens, u.exact) == (5, 6, True)
