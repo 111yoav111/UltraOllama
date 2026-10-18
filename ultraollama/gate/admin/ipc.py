@@ -1,7 +1,7 @@
 """OllamaGate's end of the shared admin channel (``common/ipc.py``).
 
 All state lives in the server's memory, so CLI commands such as
-``ollamagate devices revoke`` must talk to the running process, over a
+``ultraollama gate devices revoke`` must talk to the running process, over a
 channel that is never reachable from the network and where the secret never
 crosses the wire (challenge-response, HMAC proof on every reply).
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 from ...common import ipc as _ipc
 from ...common.ipc import MAX_MESSAGE, MAX_UNIX_PATH, AdminError, ControlServer, Handler, NotRunning
 
-LABEL = "OllamaGate"
+LABEL = "the UltraOllama gate"
 # The gate and the hub can share one config dir, so the gate's channel has its own run dir.
 RUN_DIR = "gate-run"
 
@@ -42,4 +42,4 @@ class ControlClient(_ipc.ControlClient):
 
 async def start_control_server(config_dir: Path, handler: Handler) -> ControlServer:
     """Start the channel. Raises ``RuntimeError`` if another instance runs or the directory is unsafe."""
-    return await _ipc.start_control_server(config_dir, handler, name=RUN_DIR, instance="OllamaGate instance")
+    return await _ipc.start_control_server(config_dir, handler, name=RUN_DIR, instance="UltraOllama gate")

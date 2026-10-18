@@ -198,7 +198,7 @@ def test_client_rejects_impostor_without_proof(tmp_path):
 
     t = threading.Thread(target=impostor, daemon=True)
     t.start()
-    with pytest.raises(ipc.NotRunning, match="did not prove it is OllamaGate"):
+    with pytest.raises(ipc.NotRunning, match="did not prove it is the UltraOllama gate"):
         ipc.ControlClient(tmp_path).call("pairing.open")
     listener.close()
 

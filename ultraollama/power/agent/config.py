@@ -30,7 +30,7 @@ class HubAddress:
     address: str = ""
     port: int = DEFAULT_HUB_PORT
     # Optional: the hub key fingerprint to trust on first connect, as printed by
-    # `ollamapower hub`. Without it the agent asks before trusting a new hub.
+    # `ultraollama serve`. Without it the agent asks before trusting a new hub.
     fingerprint: str = ""
 
 
@@ -197,7 +197,7 @@ def save_agent_config(cfg: AgentConfig) -> None:
         for section, values in (_read_toml(cfg.path) or {}).items():
             if section in SECTIONS and isinstance(values, dict):
                 _apply(getattr(on_disk, section), values, section)
-    lines = ["# OllamaPower agent settings. Edit here, in the agent TUI (E) or with the CLI.", ""]
+    lines = ["# UltraOllama helper (agent) settings. Edit here, in the agent TUI (E) or with the CLI.", ""]
     for section in SECTIONS:
         lines.append(f"[{section}]")
         for key, value in asdict(getattr(cfg, section)).items():

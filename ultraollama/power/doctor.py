@@ -82,8 +82,8 @@ def migration_steps(ollama_url: str, platform: str = sys.platform) -> str:
         ]
     else:
         steps = [
-            "Run `ollamapower setup`: it does this for you, asking for your password, and",
-            "`ollamapower uninstall` undoes it. Or by hand, if Ollama is a systemd service:",
+            "Run `ultraollama power setup`: it does this for you, asking for your password, and",
+            "`ultraollama power uninstall` undoes it. Or by hand, if Ollama is a systemd service:",
             "  sudo systemctl edit ollama",
             "  add these two lines, save and close:",
             "    [Service]",
@@ -91,7 +91,7 @@ def migration_steps(ollama_url: str, platform: str = sys.platform) -> str:
             "  sudo systemctl restart ollama",
             f"If you start it by hand instead:  OLLAMA_HOST={target} ollama serve",
         ]
-    steps += ["Then start OllamaPower (`ollamapower hub`) and run `ollamapower doctor` again."]
+    steps += ["Then start OllamaPower (`ultraollama serve`) and run `ultraollama power doctor` again."]
     return "\n".join(steps)
 
 
@@ -124,13 +124,14 @@ def check_ports(config: Config) -> list[Finding]:
         )
 
     if at_front == "ollamapower":
-        findings.append(Finding("ok", f"OllamaPower answers at {front}"))
+        findings.append(Finding("ok", f"The UltraOllama hub answers at {front}"))
     elif at_front == "nothing":
         findings.append(
             Finding(
                 "warn",
                 f"Nothing listens on {front}: apps using it find no Ollama",
-                "Start the hub with `ollamapower hub`, or give the port back to Ollama with `ollamapower uninstall`.",
+                "Start the hub with `ultraollama serve`, or give the port back to Ollama with "
+                "`ultraollama power uninstall`.",
             )
         )
     elif at_front == "other":
@@ -238,7 +239,7 @@ def check_frontdoor_exposure(config: Config) -> list[Finding]:
 
 def check_token(config: Config) -> list[Finding]:
     if load_token(config.env_path) is None:
-        return [Finding("warn", f"No {TOKEN_ENV} yet (needed once helpers join)", "Run `ollamapower init`.")]
+        return [Finding("warn", f"No {TOKEN_ENV} yet (needed once helpers join)", "Run `ultraollama power init`.")]
     _, problem = token_problem(config.env_path)
     if problem:
         fix = token_fix(config.env_path)
@@ -356,7 +357,7 @@ def check_control(config: Config) -> list[Finding]:
     if config.hub_key_path.exists():
         findings.append(Finding("ok", "Hub key exists (helpers pin its fingerprint)"))
     else:
-        findings.append(Finding("warn", "No hub key yet", "Run `ollamapower init` (or start the hub once)."))
+        findings.append(Finding("warn", "No hub key yet", "Run `ultraollama power init` (or start the hub once)."))
     return findings
 
 
@@ -376,14 +377,14 @@ def check_llamacpp(config: Config, vendors: list[str] | None = None) -> list[Fin
             Finding(
                 "ok",
                 f"llama.cpp {pins.tag} (split mode) is not installed yet: it downloads on first use "
-                "(or run `ollamapower llamacpp install`)",
+                "(or run `ultraollama power llamacpp install`)",
             )
         ]
     except LlamaCppUnavailable as exc:
         fix = (
             f"llamacpp.path is set: it must hold build {pins.build} ({pins.tag}), or remove it to use the download."
             if lc.path
-            else "Run `ollamapower llamacpp install` to download and verify it again."
+            else "Run `ultraollama power llamacpp install` to download and verify it again."
         )
         return [Finding("error", f"llama.cpp: {exc}", fix)]
     return [Finding("ok", f"llama.cpp build {found.build} ({pins.tag}) is installed, verified and runs")]

@@ -1,4 +1,4 @@
-"""Agent admin commands, used by ``ollamapower agent pause|resume|status`` and the agent TUI."""
+"""Agent admin commands, used by ``ultraollama agent pause|resume|status`` and the agent TUI."""
 
 from __future__ import annotations
 

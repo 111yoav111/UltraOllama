@@ -37,7 +37,7 @@ _ASSETS = {
 # would leave people stuck.
 SIGNED_OUT_PAGE = b"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>OllamaGate</title><h1>Not signed in</h1>
-<p>This browser isn't paired with OllamaGate any more (the server was restarted,
+<p>This browser isn't paired with this UltraOllama any more (the server was restarted,
 the device was removed, or you signed out).</p>
 <p>Ask the owner to open pairing, then use the new code, QR or link.</p>
 """

@@ -20,7 +20,7 @@ def levels(findings):
 def test_migration_steps_name_the_target(platform):
     steps = doctor.migration_steps("http://127.0.0.1:11435", platform)
     assert "127.0.0.1:11435" in steps
-    assert "ollamapower doctor" in steps
+    assert "ultraollama power doctor" in steps
 
 
 def test_linux_steps_use_a_systemd_override():

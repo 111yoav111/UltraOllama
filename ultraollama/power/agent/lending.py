@@ -2,7 +2,7 @@
 
 The helper's owner is in charge (spec Section 10.2):
 
-* **Pause** (``P`` / ``ollamapower agent pause``) stops lending at once.
+* **Pause** (``P`` / ``ultraollama agent pause``) stops lending at once.
 * **Schedule** (``lending.schedule``, e.g. ``["22:00-08:00"]``, local time;
   windows may cross midnight): outside every window the helper doesn't lend.
 * **Auto-yield** (``lending.auto_yield``): when the owner starts using the GPU

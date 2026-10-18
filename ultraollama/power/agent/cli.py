@@ -1,6 +1,6 @@
-"""``ollamapower agent ...``: run a helper, and control a running one.
+"""``ultraollama agent ...``: run a helper, and control a running one.
 
-``ollamapower agent --hub 192.168.1.10`` runs it (with its TUI, or headless
+``ultraollama agent --hub 192.168.1.10`` runs it (with its TUI, or headless
 with ``--no-tui``). ``pause``, ``resume``, ``status``, ``rules`` and
 ``net-test`` talk to the running agent over its own local admin channel
 (``agent-run`` in the config directory), so a hub and an agent can share one
@@ -30,7 +30,7 @@ ConfigDirOption = typer.Option(
     None,
     "--config-dir",  # long-only: -c means --config everywhere (as in OllamaGate)
     file_okay=False,
-    help="Directory with agent.toml, .env and known_hub (default: the OllamaPower config dir)",
+    help="Directory with agent.toml, .env and known_hub (default: the UltraOllama config dir)",
 )
 
 
@@ -108,6 +108,19 @@ def agent(
     """Lend this PC's GPU/CPU to the hub. Subcommands control a running agent."""
     if ctx.invoked_subcommand is not None:
         return
+    run_agent(hub, hub_fingerprint, join, name, no_tui, allow_root, config_dir)
+
+
+def run_agent(
+    hub: str = "",
+    hub_fingerprint: str = "",
+    join: str = "",
+    name: str = "",
+    no_tui: bool = False,
+    allow_root: bool = False,
+    config_dir: Path | None = None,
+) -> None:
+    """Run this PC as a helper (``ultraollama agent``, ``uo join``) until it stops; exits with its code."""
     from ..admin.ipc import start_control_server
     from ..files import token_problem
     from ..hub.helper_pairing import PairingError, parse_join
@@ -140,7 +153,7 @@ def agent(
     if pairing is None and (problem or token is None):
         typer.secho(
             f"{problem}. Pair this helper (on the hub: ultraollama power nodes pair, then --join here), or "
-            f"run `ollamapower token show` on the hub and put that line in {cfg.env_path}.",
+            f"run `ultraollama power token show` on the hub and put that line in {cfg.env_path}.",
             fg=typer.colors.RED,
             err=True,
         )
@@ -156,7 +169,7 @@ def agent(
         typer.echo(
             f"\nFirst connection to the hub at {addr}. Its key fingerprint (SHA-256):\n  {format_fingerprint(fp)}"
         )
-        typer.echo("Compare it with what `ollamapower hub` shows on the hub PC.")
+        typer.echo("Compare it with what `ultraollama serve` shows on the hub PC.")
         return await asyncio.to_thread(typer.confirm, "Trust this hub?", default=False)
 
     client = AgentClient(cfg, token or "", address, port, confirm=ask_in_terminal if no_tui else None, pairing=pairing)
@@ -388,11 +401,11 @@ def agent_setup(
         )
     except s.SetupError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        typer.echo("`ollamapower agent uninstall` undoes what was done so far.")
+        typer.echo("`ultraollama agent uninstall` undoes what was done so far.")
         raise typer.Exit(1) from None
     if ran:
         typer.secho(
-            f"Done: the hub can reach port {cfg.agent.relay_port}. `ollamapower agent uninstall` undoes it.", fg="green"
+            f"Done: the hub can reach port {cfg.agent.relay_port}. `ultraollama agent uninstall` undoes it.", fg="green"
         )
 
 
@@ -402,7 +415,7 @@ def agent_uninstall(
     yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask before running the commands"),
     print_only: bool = typer.Option(False, "--print", help="Only show the commands (to run them yourself)"),
 ) -> None:
-    """Undo `ollamapower agent setup`: remove the firewall rules it added."""
+    """Undo `ultraollama agent setup`: remove the firewall rules it added."""
     from .. import setup as s
     from ..cli_common import apply_setup_plan
 

@@ -119,7 +119,7 @@ class RulesScreen(ModalScreen[dict[str, Any] | None]):
 
 
 class AgentTUI(App[None]):
-    TITLE = "OllamaPower agent"
+    TITLE = "UltraOllama helper"
     CSS_PATH = "../../tui/power.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS = [
@@ -169,8 +169,8 @@ class AgentTUI(App[None]):
         fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         question = (
             f"First connection to the hub at {address}.\n\nIts key fingerprint (SHA-256) is:\n\n"
-            f"{format_fingerprint(fingerprint)}\n\nCompare it with what `ollamapower hub` (or `ollamapower status`) "
-            "shows on the hub PC. Trust this hub?"
+            f"{format_fingerprint(fingerprint)}\n\nCompare it with what `ultraollama serve` "
+            "(or `ultraollama power status`) shows on the hub PC. Trust this hub?"
         )
         self.push_screen(ConfirmScreen(question, danger=False), lambda yes: fut.set_result(bool(yes)))
         return await fut

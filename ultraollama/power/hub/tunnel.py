@@ -8,7 +8,7 @@ The hub trusts only the certificate the helper sent for this session. In
 direct mode no hub relay is needed: llama-server connects to the helper's
 relay itself.
 
-``measure`` times the same path for ``ollamapower nodes tunnel-test``: round
+``measure`` times the same path for ``ultraollama power nodes tunnel-test``: round
 trips of small messages (what RPC does once or more per token) and bulk
 throughput (what loading a model's weights does), through the helper's relay
 to an echo server. Running it in both modes shows what encryption costs.

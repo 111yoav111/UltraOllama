@@ -24,7 +24,7 @@ class TokenError(ValueError):
 
 
 def new_token() -> str:
-    """A fresh token, e.g. for ``ollamapower init``."""
+    """A fresh token, e.g. for ``ultraollama power init``."""
     return TOKEN_PREFIX + secrets.token_urlsafe(TOKEN_BYTES)
 
 
@@ -41,9 +41,9 @@ def validate_token(token: str | None) -> str:
     """Return ``token`` if it is strong enough to use, else raise ``TokenError``."""
     weakness = token_weakness(token)
     if not token:
-        raise TokenError(f"{TOKEN_ENV} is not set; run `ollamapower init` to create one")
+        raise TokenError(f"{TOKEN_ENV} is not set; run `ultraollama power init` to create one")
     if weakness:
-        raise TokenError(f"{TOKEN_ENV} {weakness}; run `ollamapower init`")
+        raise TokenError(f"{TOKEN_ENV} {weakness}; run `ultraollama power init`")
     return token
 
 

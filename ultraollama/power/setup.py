@@ -1,4 +1,4 @@
-"""``ollamapower setup`` / ``uninstall``: the system changes OllamaPower needs, done for you and undone exactly.
+"""``ultraollama power setup`` / ``uninstall``: the system changes OllamaPower needs, done for you and undone exactly.
 
 On the hub: Ollama moves to ``ollama.url`` (127.0.0.1:11435) so the front door can take its usual
 address, and the firewall lets LAN helpers reach the control port. On a helper: the firewall lets
@@ -174,7 +174,7 @@ def ollama_host_set_elsewhere() -> list[str]:
 
 def dropin_text(host: str, port: int) -> str:
     return (
-        "# Written by `ollamapower setup`; `ollamapower uninstall` removes this file.\n"
+        "# Written by `ultraollama power setup`; `ultraollama power uninstall` removes this file.\n"
         "[Service]\n"
         f'Environment="OLLAMA_HOST={host}:{valid_port(port)}"\n'
     )

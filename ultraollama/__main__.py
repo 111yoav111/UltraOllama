@@ -2,7 +2,7 @@
 
 The two programs keep their own command trees under ``gate`` and ``power``,
 exactly as they were, so ``ultraollama gate devices list`` is the old
-``ollamagate devices list``. The ``ollamagate`` and ``ollamapower`` scripts
+``ultraollama gate devices list``. The ``ollamagate`` and ``ollamapower`` scripts
 still exist as aliases for old muscle memory and service files.
 """
 
@@ -12,24 +12,43 @@ from pathlib import Path
 
 import typer
 
-from . import __version__
+from . import __version__, easy
 from .gate.__main__ import cli as gate_cli
 from .power.__main__ import cli as power_cli
 from .power.agent.cli import agent_cli
 from .power.cli_common import tolerant_stdio
 
+EVERYDAY = "Everyday"
+EVERYTHING = "Every command (the long forms)"
 cli = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
-    help="UltraOllama - pool your PCs for Ollama and use them securely from anywhere",
+    help="UltraOllama - pool your PCs for Ollama and use them securely from anywhere. `uo` is short for it.",
+    epilog=(
+        "Getting started: on the PC with Ollama, `uo setup` then `uo serve`. "
+        "To add a helper PC: `uo pair --helper` on the hub, then `uo join <code> --hub <address>` on the helper. "
+        "To use your models from a phone: `uo pair`."
+    ),
 )
-cli.add_typer(gate_cli, name="gate", help="The secure remote door: pairing, devices, limits (was `ollamagate`)")
-cli.add_typer(power_cli, name="power", help="The hub and its helpers: split big models across PCs (was `ollamapower`)")
-cli.add_typer(agent_cli, name="agent", help="Run this PC as a helper that lends its GPU/CPU to a hub")
+cli.add_typer(
+    gate_cli,
+    name="gate",
+    rich_help_panel=EVERYTHING,
+    help="The secure remote door: pairing, devices, limits (was `ollamagate`)",
+)
+cli.add_typer(
+    power_cli,
+    name="power",
+    rich_help_panel=EVERYTHING,
+    help="The hub and its helpers: split big models across PCs (was `ollamapower`)",
+)
+cli.add_typer(
+    agent_cli, name="agent", rich_help_panel=EVERYTHING, help="Run this PC as a helper that lends its GPU/CPU to a hub"
+)
 
 
 config_cli = typer.Typer(no_args_is_help=True, help="The one config.toml both programs read")
-cli.add_typer(config_cli, name="config")
+cli.add_typer(config_cli, name="config", rich_help_panel=EVERYTHING)
 
 
 @config_cli.command("migrate")
@@ -80,7 +99,7 @@ devices_cli = typer.Typer(
     no_args_is_help=True,
     help="Everything paired, in one list: clients (use models) and helpers (lend compute)",
 )
-cli.add_typer(devices_cli, name="devices")
+cli.add_typer(devices_cli, name="devices", rich_help_panel=EVERYDAY)
 RoleOption = typer.Option(None, "--role", help="Only clients or only helpers", case_sensitive=False)
 
 
@@ -170,7 +189,10 @@ def devices_audit(
         typer.echo(f"{_ts(e['ts'])}  {e['event']:22} {e['role'] or '-':7} {who:9} {safe(e['ip'] or '-'):18} {extra}")
 
 
-@cli.command()
+easy.register(cli, EVERYDAY, ("setup",))
+
+
+@cli.command(rich_help_panel=EVERYDAY)
 def serve(
     config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
     gate: bool | None = typer.Option(None, "--gate/--no-gate", help="Run the gate too (default: gate.enabled)"),
@@ -186,7 +208,10 @@ def serve(
     run(config_path, gate, no_tui, allow_root, hub)
 
 
-@cli.command()
+easy.register(cli, EVERYDAY, ("pair", "join", "status", "doctor"))
+
+
+@cli.command(rich_help_panel=EVERYTHING)
 def version() -> None:
     """Print the UltraOllama version."""
     typer.echo(f"ultraollama {__version__}")

@@ -14,7 +14,7 @@ Lifecycle, retried every ``RECONNECT_DELAY`` seconds like DCP:
    ``rpc_stop``, handled by ``RpcManager``, which installs the pinned llama.cpp
    in the background when the agent starts).
 
-``AgentState`` holds what the agent TUI and ``ollamapower agent status`` show.
+``AgentState`` holds what the agent TUI and ``ultraollama agent status`` show.
 """
 
 from __future__ import annotations
@@ -289,7 +289,7 @@ class AgentClient:
                 raise AgentStopped(
                     f"THE HUB'S KEY CHANGED. Pinned: {format_fingerprint(pinned)}; the hub now presents: "
                     f"{format_fingerprint(fingerprint)}. Someone may be impersonating it. If you replaced "
-                    "the hub's key yourself, run `ollamapower agent forget-hub` and connect again."
+                    "the hub's key yourself, run `ultraollama agent forget-hub` and connect again."
                 )
             self.state.pinned = True
             return True
@@ -307,7 +307,7 @@ class AgentClient:
     async def _confirm_new_key(self, fingerprint: str) -> None:
         if self.confirm is None or not await self.confirm(self.hub_key, fingerprint):
             raise AgentStopped(
-                "the hub's key was not confirmed. Compare it with the fingerprint `ollamapower hub` prints and "
+                "the hub's key was not confirmed. Compare it with the fingerprint `ultraollama serve` prints and "
                 "pass it with --hub-fingerprint."
             )
         self._pin(fingerprint)

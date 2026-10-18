@@ -305,7 +305,7 @@ class ControlServer:
         if legacy or not protocol.compatible(hello["protocol"]):
             reason = (
                 f"protocol {hello['protocol']} doesn't match the hub's {protocol.PROTOCOL_VERSION}: "
-                f"install OllamaPower {__version__} on this helper"
+                f"install UltraOllama {__version__} on this helper"
             )
             known = self.registry.nodes.get(hello["node_id"])
             # A protocol-1 session can be a replay of one recorded earlier: it may not touch a live helper.

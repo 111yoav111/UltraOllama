@@ -344,7 +344,7 @@ class PlanBook:
         why = why or str(rec["reason"] or "split mode isn't available")
         return (
             f"{model} is too big for this PC alone, and split mode can't run it right now: {why}. "
-            f"Free memory on the helpers or add one; `ollamapower models pin {model} local` makes "
+            f"Free memory on the helpers or add one; `ultraollama power models pin {model} local` makes "
             "the hub try Ollama anyway"
         )
 
@@ -586,7 +586,7 @@ class PlanBook:
         return (
             f"automatic benchmarks of {model} stopped after {why}"
             + (f" ({error})" if error else "")
-            + f"; `ollamapower models benchmark {model}` tries again"
+            + f"; `ultraollama power models benchmark {model}` tries again"
         )
 
     def stopped_text(self, model: str, rec: dict[str, Any]) -> str:

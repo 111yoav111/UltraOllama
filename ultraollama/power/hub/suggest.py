@@ -1,4 +1,4 @@
-"""``ollamapower models suggest``: with the PCs connected now, which models run, and how fast.
+"""``ultraollama power models suggest``: with the PCs connected now, which models run, and how fast.
 
 For every model installed in Ollama: its size, dense or mixture-of-experts,
 whether the hub holds it alone, the planner's predicted speed on plain Ollama
@@ -105,7 +105,7 @@ def _pool(nodes: list[Node]) -> tuple[list[Device], list[str]]:
             elif not node.lending.get("allow_cpu") and not unified and (spare := _helper_ram(node) or 0) >= GIB:
                 reasons.append(
                     f"{node.name} could also lend ~{spare / GIB:.1f} GB of RAM: "
-                    "`ollamapower agent rules --allow-cpu` on it"
+                    "`ultraollama agent rules --allow-cpu` on it"
                 )
         elif node.lending.get("allow_cpu"):
             ram = _helper_ram(node)

@@ -97,7 +97,7 @@ def resolve_config_dir(program: str, env: Mapping[str, str] | None = None) -> tu
 
 @dataclass
 class OllamaConfig:
-    # Where the real Ollama listens (after the hub's port move; see `ollamapower doctor`).
+    # Where the real Ollama listens (after the hub's port move; see `ultraollama power doctor`).
     url: str = "http://127.0.0.1:11435"
     connect_timeout: float = 5.0
     # Max seconds to wait for Ollama's next bytes; 0 = no limit (the default, like
@@ -215,7 +215,7 @@ class GateConfig:
     """The internet-facing door (OllamaGate's ``[server]``)."""
 
     # Whether `ultraollama serve` starts the gate next to the hub. Off by default: no new listener
-    # unless the owner asks for one. (`ollamagate serve` always runs it.)
+    # unless the owner asks for one. (`ultraollama gate serve` always runs it.)
     enabled: bool = False
     host: str = "127.0.0.1"
     port: int = 8443
@@ -422,7 +422,7 @@ class Config:
         if serves_loopback and up_port == h.port:
             raise ConfigError(
                 f"ollama.url uses port {h.port}, which is the front door's own port; move Ollama "
-                "to another port (default 11435, see `ollamapower doctor`)"
+                "to another port (default 11435, see `ultraollama power doctor`)"
             )
         c = self.control
         if not (1 <= c.port <= 65535):

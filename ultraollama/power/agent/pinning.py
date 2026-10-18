@@ -4,7 +4,7 @@ The control-plane handshake starts with the hub's RSA key. On first contact
 the agent shows its fingerprint and the owner confirms it against what the hub
 prints (trust on first use); from then on a *different* key for that hub is
 refused loudly - it means someone is impersonating the hub, or the hub's key
-was replaced (then: ``ollamapower agent forget-hub``).
+was replaced (then: ``ultraollama agent forget-hub``).
 
 One line per hub: ``<host>:<port> <sha256 hex>``.
 """

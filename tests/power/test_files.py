@@ -41,7 +41,7 @@ def test_token_strength_applies_to_the_environment_too(tmp_path):
     assert "--rotate-token" in files.token_fix(p, environ={})
     token, problem = files.token_problem(tmp_path / "none", environ={})
     assert token is None and "is not set" in problem
-    assert files.token_fix(tmp_path / "none", environ={}) == "run `ollamapower init`"
+    assert files.token_fix(tmp_path / "none", environ={}) == "run `ultraollama power init`"
 
 
 def test_write_token_keeps_other_lines(tmp_path):

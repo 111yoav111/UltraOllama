@@ -98,7 +98,7 @@ class Admin:
         from ..hub.engines.split import SplitUnavailable
 
         if not at_least(node.protocol, 1, 1):  # tunnel tests came with 1.1
-            raise AdminError(f"{node.name} runs an older agent without tunnel tests; update OllamaPower there")
+            raise AdminError(f"{node.name} runs an older agent without tunnel tests; update UltraOllama there")
         modes = ["secure"] + (["direct"] if node.lending.get("allow_direct") else [])
         results = {}
         try:

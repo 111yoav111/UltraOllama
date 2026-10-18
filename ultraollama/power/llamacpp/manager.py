@@ -55,7 +55,7 @@ def ensure(
             variant = archives_for(pins.tag, system, arch, concrete)
             if not download and not is_installed(install_dir(base, pins.tag, concrete), variant, pins):
                 raise LlamaCppNotInstalled(
-                    f"llama.cpp {pins.tag} ({concrete}) is not installed; run `ollamapower llamacpp install`"
+                    f"llama.cpp {pins.tag} ({concrete}) is not installed; run `ultraollama power llamacpp install`"
                 )
             root = install(variant, base, pins, progress)
         binaries = LlamaCpp.find(root).probe()

@@ -49,6 +49,7 @@ def test_alias_scripts_point_at_the_old_command_trees():
     scripts = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
     assert scripts == {
         "ultraollama": "ultraollama.__main__:main",
+        "uo": "ultraollama.__main__:main",
         "ollamagate": "ultraollama.gate.__main__:main",
         "ollamapower": "ultraollama.power.__main__:main",
     }

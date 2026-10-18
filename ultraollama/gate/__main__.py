@@ -95,7 +95,9 @@ def serve(
                     log_lines=log_lines,
                     ollama_url=config.gate_upstream,
                 )
-                await run_tui_or_go_headless(tui, gate.server, running.server_task, log_lines, "ollamagate devices ...")
+                await run_tui_or_go_headless(
+                    tui, gate.server, running.server_task, log_lines, "ultraollama gate devices ..."
+                )
             await running.server_task
         finally:
             await running.stop()
@@ -108,7 +110,7 @@ def refuse_root(allow_root: bool) -> None:
 
     if _service.running_as_admin() and not allow_root:
         typer.secho(
-            "Refusing to run as root/Administrator: run OllamaGate as a normal user "
+            "Refusing to run as root/Administrator: run UltraOllama as a normal user "
             "(or pass --allow-root if you really must, e.g. inside a container).",
             fg=typer.colors.RED,
             err=True,
@@ -160,7 +162,7 @@ class Gate:
         from .config import is_loopback_host
         from .server.tls import format_fingerprint
 
-        typer.echo(f"OllamaGate listening on {self.config.base_url}")
+        typer.echo(f"UltraOllama gate listening on {self.config.base_url}")
         for note in self.network_notes:
             typer.echo(f"  {note}")
         if self.tls_info:
@@ -171,7 +173,7 @@ class Gate:
             )
         for w in self.warnings:
             typer.secho(f"WARNING: {w}", fg=typer.colors.RED, err=True)
-        typer.echo("Pair a device with:  ollamagate pair")
+        typer.echo("Pair a device with:  ultraollama gate pair")
 
     async def start(self) -> RunningGate:
         from . import notify
@@ -383,7 +385,7 @@ def devices_list(config_path: Path | None = ConfigOption) -> None:
     """List paired devices."""
     devices = _call(config_path, "devices.list")
     if not devices:
-        typer.echo("No devices paired. Run `ollamagate pair`.")
+        typer.echo("No devices paired. Run `ultraollama gate pair`.")
         return
     typer.echo(f"{'ID':10} {'NAME':24} {'STATUS':10} {'VIA':5} {'LAST IP':40} LAST SEEN")
     for d in devices:
@@ -659,7 +661,7 @@ def bans_remove(ip: str, config_path: Path | None = ConfigOption) -> None:
     typer.echo("Ban lifted." if r["removed"] else "No such ban.")
 
 
-service_cli = typer.Typer(no_args_is_help=True, help="Run OllamaGate in the background (per-user service)")
+service_cli = typer.Typer(no_args_is_help=True, help="Run the gate in the background (per-user service)")
 cli.add_typer(service_cli, name="service")
 
 
@@ -685,7 +687,7 @@ def service_install(
     config_path: Path | None = ConfigOption,
     dry_run: bool = typer.Option(False, "--dry-run", help="Only show what would be written and run"),
 ) -> None:
-    """Install and start OllamaGate as a service for the current user (headless)."""
+    """Install and start the gate as a service for the current user (headless)."""
     from . import service
 
     if service.running_as_admin():

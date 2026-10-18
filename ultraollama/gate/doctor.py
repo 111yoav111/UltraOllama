@@ -53,7 +53,7 @@ def check_files(config: Config, config_file: Path | None = None) -> list[Finding
         if path.exists() and not _owner_only(path):
             findings.append(Finding("warn", f"{path} is readable by other users", f"chmod 600 {path}"))
     if hasattr(os, "geteuid") and os.geteuid() == 0:
-        findings.append(Finding("error", "Running as root", "Run OllamaGate as a normal user."))
+        findings.append(Finding("error", "Running as root", "Run UltraOllama as a normal user."))
     return findings
 
 

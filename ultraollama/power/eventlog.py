@@ -8,7 +8,7 @@ metadata is written - never prompts, responses or secrets. Files rotate at
 Writing happens on a background thread (``QueueHandler`` -> ``QueueListener``)
 so disk I/O and rotation never stall the event loop that serves streams.
 
-``ollamapower logs`` reads them back (they are also plain ``grep`` material).
+``ultraollama power logs`` reads them back (they are also plain ``grep`` material).
 """
 
 from __future__ import annotations

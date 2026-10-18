@@ -68,7 +68,7 @@ class BanTable(DataTable):
 
 
 class GateTUI(App[None]):
-    TITLE = "OllamaGate"
+    TITLE = "UltraOllama gate"
     CSS_PATH = "gate.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS = [
@@ -650,7 +650,7 @@ class GateTUI(App[None]):
                 self.quit_confirmed = True
                 self.exit()
 
-        self.push_screen(ConfirmScreen("Quit OllamaGate? The server stops and every device must pair again."), done)
+        self.push_screen(ConfirmScreen("Quit the gate? It stops and every device must pair again."), done)
 
     # ----- device actions ----------------------------------------------------------------
 

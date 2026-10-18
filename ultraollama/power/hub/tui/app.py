@@ -95,7 +95,7 @@ MODEL_ACTIONS = {"model_benchmark", "model_pin_split", "model_force_local", "mod
 
 
 class HubTUI(App[None]):
-    TITLE = "OllamaPower"
+    TITLE = "UltraOllama hub"
     CSS_PATH = "../../tui/power.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS = [

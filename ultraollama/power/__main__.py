@@ -128,7 +128,9 @@ def init(
         "\nHub key fingerprint (helpers confirm this on first connect):\n  "
         + format_fingerprint(public_key_fingerprint(key.public_key()))
     )
-    typer.echo("\nNext: `ollamapower doctor` checks Ollama and walks you through moving it to port 11435.")
+    typer.echo(
+        "\nNext: `uo doctor` checks Ollama and walks you through moving it to port 11435 (`uo setup` does it for you)."
+    )
 
 
 YesOption = typer.Option(False, "--yes", "-y", help="Don't ask before running the commands")
@@ -164,7 +166,7 @@ def setup(yes: bool = YesOption, print_only: bool = PrintOption, config_path: Pa
         )
     except s.SetupError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        typer.echo("`ollamapower uninstall` undoes what was done so far.")
+        typer.echo("`ultraollama power uninstall` undoes what was done so far.")
         raise typer.Exit(1) from None
     if not ran:
         return
@@ -173,14 +175,14 @@ def setup(yes: bool = YesOption, print_only: bool = PrintOption, config_path: Pa
         raise typer.Exit(1)
     typer.secho(f"Done: Ollama listens on {config.ollama.url}.", fg=typer.colors.GREEN)
     typer.echo(
-        "Start the hub with `ollamapower hub`: while it isn't running, apps using port "
-        f"{config.hub.port} find nothing there. `ollamapower uninstall` puts everything back."
+        "Start the hub with `ultraollama serve`: while it isn't running, apps using port "
+        f"{config.hub.port} find nothing there. `ultraollama power uninstall` puts everything back."
     )
 
 
 @cli.command()
 def uninstall(yes: bool = YesOption, print_only: bool = PrintOption, config_path: Path | None = ConfigOption) -> None:
-    """Undo `ollamapower setup`: Ollama back on its usual port, the firewall rules it added removed."""
+    """Undo `ultraollama power setup`: Ollama back on its usual port, the firewall rules it added removed."""
     from . import setup as s
     from .cli_common import apply_setup_plan
     from .doctor import ollama_version
@@ -193,7 +195,7 @@ def uninstall(yes: bool = YesOption, print_only: bool = PrintOption, config_path
         )
     except s.SetupError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        typer.echo("What was undone so far is recorded: run `ollamapower uninstall` again to finish.")
+        typer.echo("What was undone so far is recorded: run `ultraollama power uninstall` again to finish.")
         raise typer.Exit(1) from None
     if not ran:
         return
@@ -202,7 +204,7 @@ def uninstall(yes: bool = YesOption, print_only: bool = PrintOption, config_path
     if restored and not _wait_for(lambda: ollama_version(usual) is not None, 30):
         typer.secho(f"Ollama doesn't answer at {usual} yet: check `systemctl status ollama`.", fg="yellow")
         raise typer.Exit(1)
-    typer.secho("Done: everything `ollamapower setup` changed is back as it was.", fg=typer.colors.GREEN)
+    typer.secho("Done: everything `ultraollama power setup` changed is back as it was.", fg=typer.colors.GREEN)
     others = s.ollama_host_set_elsewhere() if restored else []
     if others:
         typer.secho(f"Note: OLLAMA_HOST is still set in {', '.join(others)} (not by OllamaPower).", fg="yellow")
@@ -250,7 +252,7 @@ def token_show(config_path: Path | None = ConfigOption) -> None:
 
     config = load(config_path)
     if not load_token(config.env_path):
-        typer.secho("No token yet: run `ollamapower init`.", fg=typer.colors.RED, err=True)
+        typer.secho("No token yet: run `ultraollama power init`.", fg=typer.colors.RED, err=True)
         raise typer.Exit(1)
     token, problem = token_problem(config.env_path)
     if problem or token is None:
@@ -317,11 +319,13 @@ class PreparedHub:
         from .core.encrypt_layer import public_key_fingerprint
 
         config = self.config
-        typer.echo(f"OllamaPower {__version__}: front door {config.frontdoor_url} -> Ollama {config.ollama.url}")
+        typer.echo(f"UltraOllama {__version__} hub: front door {config.frontdoor_url} -> Ollama {config.ollama.url}")
         if self.control_sock is not None:
             fingerprint = format_fingerprint(public_key_fingerprint(self.key.public_key()))
             typer.echo(f"Helpers connect to port {config.control.port}; hub key fingerprint:\n  {fingerprint}")
-        typer.echo(f"Try it: curl {config.frontdoor_url}/api/tags   (and `ollamapower status` in another terminal)")
+        typer.echo(
+            f"Try it: curl {config.frontdoor_url}/api/tags   (and `ultraollama power status` in another terminal)"
+        )
 
     async def start(self) -> RunningHub:
         from .admin.ipc import start_control_server
@@ -442,7 +446,7 @@ def prepare_hub(config: Config, i_know: bool = False, gate_in_front: bool = Fals
             raise typer.Exit(1) from None
         typer.secho(
             f"Cannot listen on {config.frontdoor_url}: the port is in use. If Ollama still runs there, "
-            "run `ollamapower doctor` for the steps to move it to port 11435.",
+            "run `ultraollama power doctor` for the steps to move it to port 11435.",
             fg=typer.colors.RED,
             err=True,
         )
@@ -512,7 +516,7 @@ def _link(link: dict[str, Any]) -> str:
 
 def render_nodes(nodes: list[dict[str, Any]]) -> Lines:
     if not nodes:
-        return [("No helpers yet. Run `ollamapower agent --hub <this PC's IP>` on a helper.", None)]
+        return [("No helpers yet. Run `ultraollama agent --hub <this PC's IP>` on a helper.", None)]
     lines: Lines = [
         (f"   {'ID':9} {'NAME':18} {'IP':16} {'STATUS':13} {'GPU':22} {'MEM FREE/LEND':15} {'LINK':24} TUNNEL", None)
     ]
@@ -693,7 +697,7 @@ def nodes_show(
 def nodes_pause(node: str, config_path: Path | None = ConfigOption) -> None:
     """Stop using a helper (it stays connected; the helper's owner can't override this)."""
     d = call(load(config_path).config_dir, "nodes.pause", ref=node)
-    typer.echo(f"Paused {safe(d['name'])}: the hub won't use it until `ollamapower nodes resume`.")
+    typer.echo(f"Paused {safe(d['name'])}: the hub won't use it until `ultraollama power nodes resume`.")
 
 
 @nodes_cli.command("resume")
@@ -1052,7 +1056,7 @@ def models_benchmarks(
         typer.echo(benchmark_markdown(d))
     else:
         if not d["benchmarks"]:
-            typer.echo("No benchmarks yet: `ollamapower models benchmark <model>`.")
+            typer.echo("No benchmarks yet: `ultraollama power models benchmark <model>`.")
         for b in d["benchmarks"]:
             result = f"{_tps(b.get('gen_tps'))} tok/s" if b.get("ok") else f"failed: {safe(b.get('error', ''))}"
             typer.echo(f"{ts(b['ts'])}  {safe(b['model']):34} {b['engine']:6} ctx {b['ctx']:<6} {result}")
@@ -1135,7 +1139,7 @@ def models_plan(
         typer.secho(f"  Not used:   {safe(reason)}", fg=typer.colors.YELLOW)
     for note in d["notes"]:
         typer.secho(f"  Note:       {safe(note)}", fg=typer.colors.YELLOW)
-    typer.echo("The layers are placed when the model is first used; `ollamapower status` shows where they went.")
+    typer.echo("The layers are placed when the model is first used; `ultraollama power status` shows where they went.")
 
 
 @models_cli.command("unplan")

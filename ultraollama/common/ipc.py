@@ -1,7 +1,7 @@
 """Local-only admin control channel between a CLI and the running process.
 
 The gate, the hub and a helper keep their live state in memory, so CLI
-commands such as ``ollamagate devices revoke`` or ``ollamapower status`` must
+commands such as ``ultraollama gate devices revoke`` or ``ultraollama power status`` must
 talk to the running process. They do so over a channel that is never
 reachable from the network:
 
@@ -219,7 +219,7 @@ async def start_control_server(
         raise RuntimeError(str(exc)) from None
     info_path = rdir / "admin.json"
     if info_path.exists() and await asyncio.to_thread(_alive, info_path):
-        instance = instance or f"OllamaPower {'hub' if name == 'run' else 'agent'}"
+        instance = instance or f"UltraOllama {'hub' if name == 'run' else 'helper'}"
         raise RuntimeError(f"another {instance} is already running")
     secret = secrets.token_urlsafe(32)
     writers: set[asyncio.StreamWriter] = set()

@@ -62,5 +62,5 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
         if proc.poll() is None:
             proc.kill()
     assert time.monotonic() - start < 20
-    assert "front door" in out and "OllamaGate listening" in out and "forwards in-process to the hub" in out
+    assert "front door" in out and "UltraOllama gate listening" in out and "forwards in-process to the hub" in out
     assert not _answers(hub + "/api/version") and not _answers(gate + "/me")

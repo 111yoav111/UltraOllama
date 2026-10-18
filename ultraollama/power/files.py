@@ -78,11 +78,11 @@ def token_fix(env_path: Path, environ: dict[str, str] | None = None) -> str:
     """What the hub's owner should do about the problem ``token_problem`` reported."""
     token, source = token_and_source(env_path, environ)
     if token is None:
-        return "run `ollamapower init`"
+        return "run `ultraollama power init`"
     if source == "environment":
         name = TOKEN_ENV if (environ if environ is not None else os.environ).get(TOKEN_ENV) else LEGACY_TOKEN_ENV
         return f"unset {name} (or set it to a strong token)"
-    return "run `ollamapower init --rotate-token`"
+    return "run `ultraollama power init --rotate-token`"
 
 
 def write_token(env_path: Path, token: str) -> None:

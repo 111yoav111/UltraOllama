@@ -81,9 +81,9 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: python -m pip wheel --no-deps -w dist .
       - run: python -m pip install --no-deps --force-reinstall dist/*.whl
-      # The new command and both old names (scripts and `python -m`) must work from the wheel.
+      # The new command, its short alias `uo`, and both old names (scripts and `python -m`) must work from the wheel.
       - run: >-
-          cd /tmp && ultraollama --help && ultraollama version
+          cd /tmp && ultraollama --help && ultraollama version && uo version
           && ollamagate --help && ollamapower --help && ollamapower version
           && python -m ollamagate --help && python -m ollamapower --help
       - name: The wheel ships its data files

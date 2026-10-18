@@ -152,7 +152,7 @@ class Notifier:
 
     async def _deliver(self, client: httpx.AsyncClient, message: str) -> None:
         c = self.config
-        text = "OllamaGate: " + message
+        text = "UltraOllama: " + message
         channels = []
         if c.ntfy_url:
             channels.append(
@@ -185,10 +185,10 @@ def desktop_notify(text: str) -> None:
     cmd: list[str] | None = None
     if sys.platform.startswith("linux") and shutil.which("notify-send"):
         # notify-send renders Pango markup in the body: escape it.
-        cmd = ["notify-send", "OllamaGate", html.escape(text)]
+        cmd = ["notify-send", "UltraOllama", html.escape(text)]
     elif sys.platform == "darwin" and shutil.which("osascript"):
         # Passed as an argument, never interpolated into the script: no injection.
-        script = 'on run argv\ndisplay notification (item 1 of argv) with title "OllamaGate"\nend run'
+        script = 'on run argv\ndisplay notification (item 1 of argv) with title "UltraOllama"\nend run'
         cmd = ["osascript", "-e", script, text]
     if cmd is None:
         return

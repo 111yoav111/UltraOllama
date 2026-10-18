@@ -236,7 +236,8 @@ class Hub:
             )
         if not self.ollama.reachable and self.ollama.error != "not checked yet":
             warnings.append(
-                f"Ollama is not reachable at {self.config.ollama.url} ({self.ollama.error}); run `ollamapower doctor`."
+                f"Ollama is not reachable at {self.config.ollama.url} ({self.ollama.error}); "
+                "run `ultraollama power doctor`."
             )
         for node in self.registry.nodes.values():
             warnings.extend(node.warnings())
@@ -246,7 +247,7 @@ class Hub:
                     "it will be benchmarked with helpers while the hub is idle"
                     if self.config.planner.auto_benchmark
                     and not self.plans.stopped_text(m.name, self.plans.record(m.name))
-                    else f"`ollamapower models benchmark {m.name}` checks whether helpers make it faster"
+                    else f"`ultraollama power models benchmark {m.name}` checks whether helpers make it faster"
                 )
                 warnings.append(
                     f"{m.name} is only {m.vram_percent}% in VRAM "

@@ -313,7 +313,7 @@ async def test_protocol1_agent_is_told_to_update_and_never_admitted(setup):
     await ch.send("hello", **_hello(protocol="1.1"))
     reply = await asyncio.wait_for(ch.recv(), 3)
     assert reply["type"] == "reject" and reply["code"] == "protocol"
-    assert "install OllamaPower" in reply["reason"]
+    assert "install UltraOllama" in reply["reason"]
     await ch.close()
     assert setup.node("raw").status == "incompatible"
     # Even claiming the current protocol, the old handshake is never enough for a session.

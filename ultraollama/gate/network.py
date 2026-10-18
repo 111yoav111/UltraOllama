@@ -107,7 +107,7 @@ def tailscale_cert(info: TailscaleInfo, tls_dir: Path, run: Runner = _run) -> tu
     if proc.returncode != 0 and "access denied" in (proc.stderr + proc.stdout).lower():
         raise ConfigError(
             "tailscale cert needs permission: run `sudo tailscale set --operator=$USER` once, "
-            "then start OllamaGate again (as your normal user)"
+            "then start UltraOllama again (as your normal user)"
         )
     if proc.returncode != 0 or not cert.exists() or not key.exists():
         raise ConfigError(

@@ -12,7 +12,7 @@
 * One ban list for the gate and the control plane.
 
 ``--no-hub`` runs the gate alone, forwarding over loopback to ``gate.upstream``
-(Ollama itself on 11434 for a setup without a hub), as ``ollamagate serve`` does.
+(Ollama itself on 11434 for a setup without a hub), as ``ultraollama gate serve`` does.
 """
 
 from __future__ import annotations
@@ -52,6 +52,18 @@ def load(config_path: Path | None) -> tuple[Config, bool]:
     return config, program == "gate"
 
 
+def first_run(config: Config) -> bool:
+    """Nothing set up yet: make the config dir, token and key (`ultraollama power init`) instead of failing."""
+    if (config.config_dir / "config.toml").exists() or config.env_path.exists():
+        return False
+    from .power.__main__ import init
+
+    typer.secho("First run: setting this PC up as the hub.", bold=True)
+    init(config_path=None, rotate_token=False)
+    typer.echo()
+    return True
+
+
 def link_lockdown(state: Any, hub: Any) -> None:
     """The gate's lockdown also pauses lending: remote devices and helpers stop together."""
     pending: set[asyncio.Future[Any]] = set()
@@ -70,6 +82,8 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
     from .power.cli_common import configure_logging, refuse_root
 
     config, gate_setup = load(config_path)
+    if hub and config_path is None and first_run(config):
+        config, gate_setup = load(config_path)
     run_gate = gate if gate is not None else (config.gate.enabled or gate_setup)
     if not hub and not run_gate:
         typer.secho("Nothing to run: --no-hub without the gate (pass --gate).", fg=typer.colors.RED, err=True)

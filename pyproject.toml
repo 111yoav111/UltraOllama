@@ -66,6 +66,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
 
 [project.scripts]
 ultraollama = "ultraollama.__main__:main"
+uo = "ultraollama.__main__:main"  # short for ultraollama: `uo serve`, `uo pair`, ...
 # Aliases, so old muscle memory, scripts and service files keep working.
 ollamagate = "ultraollama.gate.__main__:main"
 ollamapower = "ultraollama.power.__main__:main"

@@ -1,7 +1,7 @@
 """OllamaPower's end of the shared admin channel (``common/ipc.py``).
 
 The hub keeps its live state in memory, so CLI commands such as
-``ollamapower status`` must talk to the running process; a helper on the
+``ultraollama power status`` must talk to the running process; a helper on the
 same machine has its own channel (``name="agent-run"``).
 """
 
@@ -12,7 +12,7 @@ from pathlib import Path
 from ...common import ipc as _ipc
 from ...common.ipc import MAX_MESSAGE, AdminError, ControlServer, Handler, NotRunning, run_dir
 
-LABEL = "the OllamaPower hub"
+LABEL = "the UltraOllama hub"
 
 __all__ = [
     "MAX_MESSAGE",

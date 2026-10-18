@@ -103,11 +103,11 @@ def call(config_dir: Path, cmd: str, *, name: str = "run", timeout: float = 10.0
         with ControlClient(config_dir, timeout=timeout, name=name) as client:
             return client.call(cmd, **args)
     except NotRunning as exc:
-        message = str(exc).replace("the OllamaPower hub", f"the OllamaPower {what}")
+        message = str(exc).replace("the UltraOllama hub", f"the UltraOllama {what}")
         typer.secho(f"{message}. Start it with `ollamapower {what}`.", fg=typer.colors.RED, err=True)
         raise typer.Exit(3) from None
     except AdminError as exc:
-        message = str(exc).replace("the OllamaPower hub", f"the OllamaPower {what}")
+        message = str(exc).replace("the UltraOllama hub", f"the UltraOllama {what}")
         typer.secho(f"Error: {message}", fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from None
 
@@ -130,7 +130,7 @@ def running_as_admin() -> bool:
 def refuse_root(allow_root: bool, what: str) -> None:
     if running_as_admin() and not allow_root:
         typer.secho(
-            f"Refusing to run the {what} as root/Administrator: run OllamaPower as a normal user "
+            f"Refusing to run the {what} as root/Administrator: run UltraOllama as a normal user "
             "(or pass --allow-root if you really must, e.g. inside a container).",
             fg=typer.colors.RED,
             err=True,

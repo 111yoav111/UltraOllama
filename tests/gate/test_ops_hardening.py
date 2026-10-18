@@ -162,7 +162,7 @@ def test_ban_floods_are_summarised_and_priority_events_get_through():
     events = [("ban_auto", {"ip": f"2001:db8:{i}::1", "reason": "x"}) for i in range(500)]
     events.append(("admin_lockdown_on", {}))
     notifier = _run_notifier(events, NotifyConfig(ntfy_url="https://ntfy.example/t"), handler)
-    assert sent == ["OllamaGate: LOCKDOWN enabled: all traffic is rejected"]  # one push, not 501
+    assert sent == ["UltraOllama: LOCKDOWN enabled: all traffic is rejected"]  # one push, not 501
     assert notifier.pending_bans == 500
     assert "500 client(s) auto-banned" in notifier._summary()
 

@@ -238,7 +238,7 @@ def locate(data: dict[str, Any], name: str, models_dirs: list[Path] | None = Non
     if not os.access(model_path, os.R_OK):
         raise ModelUnavailable(
             f"cannot read {model_path}: Ollama's model files must be readable by the user running the hub "
-            "(see `ollamapower doctor`)"
+            "(see `ultraollama power doctor`)"
         )
     try:
         info = read_gguf(model_path)
