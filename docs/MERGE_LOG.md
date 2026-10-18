@@ -127,3 +127,63 @@ Notes and open questions:
   "Logging error ... I/O operation on closed file" (a helper thread logs
   after a CLI test's captured stream closed). It happens in the original
   OllamaPower repo too and fails nothing; it can be cleaned up in Phase 2.
+
+## Phase 2: remove the duplication (in progress: config waits on the owner)
+
+Shared code now lives once, in `ultraollama/common/`, keeping the stricter or
+more capable side of each pair:
+
+| Was (Gate / Power) | Now | Kept |
+|---|---|---|
+| `textsafe.py` / `textsafe.py` | `common/textsafe.py` | Gate's: also escapes U+2028/U+2029 and astral control characters. MERGE_NOTES called the copies identical; they had diverged. |
+| `ollama_status.py` / `ollama/client.py` | `common/ollama_client.py` | Power's (superset). The gate TUI's status probe uses it. |
+| `server/proxy.py` / `hub/frontdoor/proxy.py` | `common/proxy.py` | Power's proxy (transform, first, chunks, cors_origin, GenerationTap, no default read timeout) plus Gate's on_chunk and byte count. Header policy per door, see below. |
+| `bans.py` / `hub/bans.py` | `common/bans.py` | Gate's list (manual bans, reasons, /64 grouping, distinct-credential counting, CLI) plus Power's `succeeded()`, loopback counting for the control plane, `active()`. |
+| `admin/ipc.py` / `admin/ipc.py` | `common/ipc.py` | Power's channel. Gate's `main` still sent the admin secret over the channel (the challenge-response fix was only ever on a side branch); the gate now uses challenge-response too. |
+| `doctor.py` / `doctor.py` | `common/doctor.py` (+ each program's own checks) | `Finding`, LAN probe, report; Power's report escapes titles. |
+| `tui/widgets.py` / `tui/widgets.py` | `common/tui.py`, `common/fmt.py` | The dialogs were identical; each program keeps its own status dots. |
+| - / `aio.py`, `netsock.py`, part of `files.py` | `common/` | Unchanged, except `private_dir` now creates the directory `0700` right away (Gate's way). |
+| `ratelimit.py` / - | `common/ratelimit.py` | Unchanged. |
+
+The service installer only ever existed in OllamaGate, so it stays where it
+is until Phase 3's `ultraollama serve`. The two Admin command sets stay with
+their programs until both run in one process (Phase 3); the transport is
+already shared.
+
+New tests: the device token never reaches Ollama through the gate (bearer,
+and session cookie + CSRF header) nor llama-server through the hub in split
+mode; both header policies; the admin secret never crosses the channel;
+shared textsafe and doctor report. A root `tests/conftest.py` restores the
+root logger after each test, which removes the "Logging error ... closed
+file" noise OllamaPower's suite always had.
+
+Tests (`ruff check .` and `ruff format --check .` clean):
+
+| | Phase 1 | Now |
+|---|---|---|
+| Total | 1188 passed, 6 skipped | 1201 passed, 6 skipped |
+
+No test was skipped, disabled or deleted. Tests that spoke a protocol or API
+that changed were rewritten with the same assertions (Power's two BanList unit
+tests; Gate's admin-channel impostor, malformed-input and oversized-message
+tests now speak challenge-response).
+
+One full run had a single failure that did not repeat in the next three runs.
+Its name was not captured (the summary was cut off); every run since uses
+`-rf` to catch it if it comes back.
+
+### Decisions for the owner
+
+1. **The gate's header policy.** The guide asks for Power's blocklist plus
+   stripping the gate's credentials. For the internet-facing door that would
+   also forward `Origin` (Ollama's CORS check would then refuse the `/app`
+   chat), `Content-Encoding` (the gate's JSON body policy reads the body as
+   plain JSON), `X-Forwarded-*` and any header a remote client makes up. The
+   gate therefore keeps its allowlist, and both policies strip every
+   `X-OllamaGate-*` header and cookies. Keep it this way?
+2. **A full ban table.** The gate drops the auto-ban that ends soonest (the
+   newest attacker is still banned); the control plane keeps every active ban
+   (a flood can't un-ban anyone). Each door keeps its rule today. When one
+   list protects both doors (Phase 3), which rule?
+3. **The config file** (Phase 2's remaining work). See the question list in
+   the session; nothing is renamed until the owner answers.
