@@ -27,7 +27,9 @@ def make_admin() -> Admin:
 
 def add_device(state: State, name: str = "phone", ua: str = "Mozilla/5.0 (iPhone) Safari/605") -> str:
     token = auth.new_device_token()
-    d = state.add_device(name=name, token_hash=auth.hash_token(token), token_prefix=auth.display_prefix(token), paired_via="qr")
+    d = state.add_device(
+        name=name, token_hash=auth.hash_token(token), token_prefix=auth.display_prefix(token), paired_via="qr"
+    )
     state.touch_device(d, "203.0.113.7", 50000, ua)
     return d.id
 

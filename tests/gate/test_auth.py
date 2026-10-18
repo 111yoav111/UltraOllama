@@ -43,9 +43,7 @@ def test_extract_bearer(header, expected):
 def _state_with_device(**kwargs):
     state = State()
     token = auth.new_device_token()
-    dev = state.add_device(
-        name="x", token_hash=auth.hash_token(token), token_prefix="p", paired_via="test", **kwargs
-    )
+    dev = state.add_device(name="x", token_hash=auth.hash_token(token), token_prefix="p", paired_via="test", **kwargs)
     return state, token, dev
 
 

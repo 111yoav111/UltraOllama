@@ -81,11 +81,20 @@ class DeviceDetailScreen(Screen[None]):
             ("Status", status),
             ("Paired via", t(f"{d['paired_via']} at {ts(d['paired_at'])}")),
             ("Last seen", t(f"{ago(d['last_seen'])} ({ts(d['last_seen'])})")),
-            ("Current IP", t(f"{d['last_ip'] or '-'}:{d['last_port'] or '-'}" + (f" ({d['last_country']})" if d.get("last_country") else ""))),
+            (
+                "Current IP",
+                t(
+                    f"{d['last_ip'] or '-'}:{d['last_port'] or '-'}"
+                    + (f" ({d['last_country']})" if d.get("last_country") else "")
+                ),
+            ),
             ("Client", t(d["client"])),
             ("User agent", t(d["user_agent"])),
             ("Active now", t(", ".join(d["current_models"]) or f"{d['active_streams']} stream(s)")),
-            ("Requests", t(f"{d['requests_today']} today · {d['requests_month']} this month · {d['requests_total']} total")),
+            (
+                "Requests",
+                t(f"{d['requests_today']} today · {d['requests_month']} this month · {d['requests_total']} total"),
+            ),
             ("Tokens", t(f"{d['tokens_today']} today · {d['tokens_month']} this month · {d['tokens_total']} total")),
             ("Limits", t(_limits_summary(d["limits"]))),
             ("Token", t(d["token_prefix"])),
@@ -141,7 +150,13 @@ class LimitsScreen(ModalScreen[None]):
     """Edit one device's limits, model access and token expiry (live, until restart)."""
 
     BINDINGS = [Binding("escape", "close", "Close")]
-    EXPIRY_CHOICES = [("Never", "never"), ("1 day", "1d"), ("7 days", "7d"), ("30 days", "30d"), ("Custom (seconds)", "custom")]
+    EXPIRY_CHOICES = [
+        ("Never", "never"),
+        ("1 day", "1d"),
+        ("7 days", "7d"),
+        ("30 days", "30d"),
+        ("Custom (seconds)", "custom"),
+    ]
 
     def __init__(self, device_id: str) -> None:
         super().__init__()
@@ -154,8 +169,10 @@ class LimitsScreen(ModalScreen[None]):
         with VerticalScroll(classes="dialog wide"):
             yield Label(Text.assemble("Limits for ", t(d["name"]), style="bold"))
             yield Static(
-                t(f"Usage: {d['tokens_today']} tokens today, {d['tokens_month']} this month, "
-                  f"{d['requests_today']} requests today"),
+                t(
+                    f"Usage: {d['tokens_today']} tokens today, {d['tokens_month']} this month, "
+                    f"{d['requests_today']} requests today"
+                ),
             )
             for key, label in NUMERIC_LIMITS:
                 with Horizontal(classes="setting"):
@@ -166,7 +183,12 @@ class LimitsScreen(ModalScreen[None]):
                 yield Input(value=", ".join(lim["allowed_models"]), id="lim-allowed_models", classes="setting-value")
             with Horizontal(classes="setting"):
                 yield Label("Priority", classes="setting-key")
-                yield Select([(p, p) for p in ("low", "normal", "high")], value=lim["priority"], allow_blank=False, id="lim-priority")
+                yield Select(
+                    [(p, p) for p in ("low", "normal", "high")],
+                    value=lim["priority"],
+                    allow_blank=False,
+                    id="lim-priority",
+                )
             with Horizontal(classes="setting"):
                 yield Label("Model management (pull/push/delete…)", classes="setting-key")
                 yield Switch(value=d["allow_model_management"], id="mm")

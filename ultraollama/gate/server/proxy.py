@@ -78,9 +78,7 @@ async def _reap(task: asyncio.Future[Any]) -> None:
             await result.aclose()
 
 
-async def race_kill(
-    work: Awaitable[T], stream: ActiveStream, receive: Receive | None = None
-) -> T:
+async def race_kill(work: Awaitable[T], stream: ActiveStream, receive: Receive | None = None) -> T:
     """Run ``work`` but abort it if the stream is killed or (optionally) the client leaves."""
     work_task = asyncio.ensure_future(work)
     watchers = [asyncio.ensure_future(stream.killed.wait())]
@@ -201,9 +199,7 @@ class ProxyStreamResponse(Response):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         outcome = "client_disconnect"
         try:
-            await send(
-                {"type": "http.response.start", "status": self.status_code, "headers": self._headers()}
-            )
+            await send({"type": "http.response.start", "status": self.status_code, "headers": self._headers()})
             pump = asyncio.ensure_future(self._pump(send))
             gone = asyncio.ensure_future(wait_for_disconnect(receive))
             kill = asyncio.ensure_future(self.stream.killed.wait())

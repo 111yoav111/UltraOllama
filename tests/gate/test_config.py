@@ -33,13 +33,13 @@ def test_toml_and_env_override(tmp_path):
     [
         '[server]\nhost = "0.0.0.0"\n[tls]\nmode = "off"\n',  # plain HTTP off loopback
         '[ollama]\nurl = "http://192.168.1.5:11434"\n',  # Ollama must be local
-        '[server]\nbogus = 1\n',  # unknown key
-        '[bogus]\nx = 1\n',  # unknown section
+        "[server]\nbogus = 1\n",  # unknown key
+        "[bogus]\nx = 1\n",  # unknown section
         '[server]\nport = "abc"\n',
-        '[server]\nport = 70000\n',
+        "[server]\nport = 70000\n",
         '[network]\ntrusted_proxies = ["not-a-cidr"]\n',
         '[tls]\nmode = "files"\n',
-        '[pairing]\nmax_attempts = 50\n',
+        "[pairing]\nmax_attempts = 50\n",
     ],
 )
 def test_invalid_configs_rejected(tmp_path, text):

@@ -82,4 +82,3 @@ def make_guarded_protocol(
                 self.transport.close()
 
     return GuardedH11Protocol
-

@@ -48,7 +48,9 @@ def test_cli_output_is_escaped(admin_gate):  # noqa: F811
     gate, _ = admin_gate
     gate.call(lambda: gate.state.audit("pairing_failed", ip="1.2.3.4", note=ESC))
     gate.call(lambda: setattr(gate.device, "user_agent", ESC))  # even if storage missed it
-    out = CliRunner().invoke(cli, ["audit"]).output + CliRunner().invoke(cli, ["devices", "show", gate.device.id]).output
+    out = (
+        CliRunner().invoke(cli, ["audit"]).output + CliRunner().invoke(cli, ["devices", "show", gate.device.id]).output
+    )
     assert "\x1b" not in out and "\x07" not in out
 
 
@@ -56,7 +58,9 @@ def test_cli_output_is_escaped(admin_gate):  # noqa: F811
 
 
 def test_nested_json_claim_is_400(gate, client):
-    gate.call(lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5))
+    gate.call(
+        lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5)
+    )
     r = client.post(gate.url + "/pair/claim", content=b"[" * 4000, headers={"Content-Type": "application/json"})
     assert r.status_code == 400
 

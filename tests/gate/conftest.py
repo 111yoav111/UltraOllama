@@ -23,7 +23,9 @@ from .fake_ollama import Recorder, make_fake_ollama
 class ThreadedServer:
     """Run an ASGI app under a real uvicorn server in a background thread."""
 
-    def __init__(self, app: Any = None, ssl_context: Any = None, server: uvicorn.Server | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self, app: Any = None, ssl_context: Any = None, server: uvicorn.Server | None = None, **kwargs: Any
+    ) -> None:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.bind(("127.0.0.1", 0))
         self.port = self.sock.getsockname()[1]

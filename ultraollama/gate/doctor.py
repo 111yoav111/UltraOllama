@@ -74,9 +74,7 @@ def check_ollama_binding(config: Config) -> list[Finding]:
     port = urlsplit(config.ollama.url).port or 11434
     exposed = ollama_exposed_on(port)
     if exposed:
-        findings.append(
-            Finding("error", f"Ollama port {port} is reachable on {', '.join(exposed)}", OLLAMA_FIX)
-        )
+        findings.append(Finding("error", f"Ollama port {port} is reachable on {', '.join(exposed)}", OLLAMA_FIX))
     if not findings:
         findings.append(Finding("ok", "Ollama is not reachable on non-loopback interfaces"))
     return findings
@@ -94,9 +92,7 @@ def check_files(config: Config, config_file: Path | None = None) -> list[Finding
     findings = []
     for path in (config_file or config.config_dir / "config.toml", config.config_dir / "tls" / "key.pem"):
         if path.exists() and not _owner_only(path):
-            findings.append(
-                Finding("warn", f"{path} is readable by other users", f"chmod 600 {path}")
-            )
+            findings.append(Finding("warn", f"{path} is readable by other users", f"chmod 600 {path}"))
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         findings.append(Finding("error", "Running as root", "Run OllamaGate as a normal user."))
     return findings
@@ -107,11 +103,17 @@ def check_config(config: Config) -> list[Finding]:
     if config.logging.log_content:
         # Reserved key, still accepted so existing files load; it does nothing.
         findings.append(
-            Finding("warn", "logging.log_content has no effect", "Prompts and responses are never logged; remove the key.")
+            Finding(
+                "warn", "logging.log_content has no effect", "Prompts and responses are never logged; remove the key."
+            )
         )
     if config.server.host in ("0.0.0.0", "::") and config.network.mode == "direct":
         findings.append(
-            Finding("warn", "Listening on all interfaces", "Bind to a specific interface (e.g. your Tailscale IP) if possible.")
+            Finding(
+                "warn",
+                "Listening on all interfaces",
+                "Bind to a specific interface (e.g. your Tailscale IP) if possible.",
+            )
         )
     return findings
 
@@ -158,7 +160,9 @@ def check_tls(config: Config) -> list[Finding]:
     not_after = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=dt.timezone.utc)
     days = (not_after - dt.datetime.now(dt.timezone.utc)).days
     if days < 0:
-        findings.append(Finding("error", "The TLS certificate has expired", "Renew it (certbot renew / tailscale cert)."))
+        findings.append(
+            Finding("error", "The TLS certificate has expired", "Renew it (certbot renew / tailscale cert).")
+        )
     elif days < 14:
         findings.append(Finding("warn", f"The TLS certificate expires in {days} days", "Renew it soon."))
     else:
@@ -177,7 +181,9 @@ def check_tls(config: Config) -> list[Finding]:
     )
     if host and not matches:
         findings.append(
-            Finding("warn", f"The certificate is not valid for {host}", "Add it to tls.extra_sans or fix server.public_url.")
+            Finding(
+                "warn", f"The certificate is not valid for {host}", "Add it to tls.extra_sans or fix server.public_url."
+            )
         )
     return findings
 
@@ -206,7 +212,9 @@ def check_network_mode(config: Config) -> list[Finding]:
         )
     if mode == "cloudflare":
         if shutil.which("cloudflared") is None:
-            findings.append(Finding("warn", "cloudflared was not found on this machine", "Install cloudflared and run your tunnel."))
+            findings.append(
+                Finding("warn", "cloudflared was not found on this machine", "Install cloudflared and run your tunnel.")
+            )
         findings.append(
             Finding(
                 "ok",
@@ -237,7 +245,9 @@ def check_geoip(config: Config) -> list[Finding]:
     meta = geo.reader.metadata()
     age_days = (time.time() - meta.build_epoch) / 86400
     if age_days > 62:
-        return [Finding("warn", f"GeoIP database is {age_days:.0f} days old", "Download a fresh one (they update monthly).")]
+        return [
+            Finding("warn", f"GeoIP database is {age_days:.0f} days old", "Download a fresh one (they update monthly).")
+        ]
     return [Finding("ok", f"GeoIP database loaded ({meta.database_type}, {age_days:.0f} days old)")]
 
 

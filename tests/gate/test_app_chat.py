@@ -20,7 +20,9 @@ def browser_with_cookie(gate, token: str) -> httpx.Client:
 
 
 def pair_browser(gate) -> tuple[httpx.Client, str, httpx.Response]:
-    s = gate.call(lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5))
+    s = gate.call(
+        lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5)
+    )
     r = httpx.post(gate.url + "/pair/claim", json={"code": s.code, "device_name": "browser"})
     assert r.status_code == 200
     token = r.json()["token"]

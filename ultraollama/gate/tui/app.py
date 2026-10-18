@@ -44,9 +44,9 @@ def _quota(used: int, limit: int) -> str:
         return str(used)
     return f"{used}/{limit} ({min(100, used * 100 // limit)}%)"
 
+
 REFRESH_INTERVAL = 1.0  # redraws share the proxy's event loop; keep them rare
 OLLAMA_POLL_INTERVAL = 5.0
-
 
 
 class DeviceTable(DataTable):
@@ -138,7 +138,9 @@ class GateTUI(App[None]):
                         yield Button("Cancel window", id="pair-cancel", variant="error")
                     yield Static(id="pairing-qr", classes="qr")
             with TabPane("Audit log", id="audit"):
-                yield Input(placeholder="Filter by event or text, e.g. pairing, auth_failed, 203.0.113.", id="audit-filter")
+                yield Input(
+                    placeholder="Filter by event or text, e.g. pairing, auth_failed, 203.0.113.", id="audit-filter"
+                )
                 yield DataTable(id="audit-table", cursor_type="row", zebra_stripes=True)
             with TabPane("Bans", id="bans"):
                 with Horizontal(classes="buttons"):
@@ -255,7 +257,9 @@ class GateTUI(App[None]):
             elif e.event == "device_new_ip":
                 self.say(f"{name} connected from a new IP: {e.ip}", title="New IP", severity="warning", timeout=8)
             elif e.event == "ban_auto":
-                self.say(f"Banned {e.detail.get('reason', '')}: {e.ip}", title="Auto-ban", severity="warning", timeout=8)
+                self.say(
+                    f"Banned {e.detail.get('reason', '')}: {e.ip}", title="Auto-ban", severity="warning", timeout=8
+                )
             elif e.event == "pairing_destroyed":
                 self.say("Pairing window destroyed after too many wrong attempts", severity="error")
 
@@ -266,7 +270,11 @@ class GateTUI(App[None]):
     def _update_dashboard(self) -> None:
         d = self.admin.dashboard()
         banner = self._q("#lockdown-banner", Static)
-        banner.update(Text("  LOCKDOWN — all traffic is rejected. Press Ctrl+L to lift.  ", style="bold white on red") if d["lockdown"] else "")
+        banner.update(
+            Text("  LOCKDOWN — all traffic is rejected. Press Ctrl+L to lift.  ", style="bold white on red")
+            if d["lockdown"]
+            else ""
+        )
         banner.display = d["lockdown"]
 
         warn = self._q("#warnings", Static)
@@ -372,7 +380,11 @@ class GateTUI(App[None]):
             detail = " ".join(f"{k}={v}" for k, v in e.detail.items())
             if needle and needle not in f"{e.event} {e.ip} {e.device_id} {detail}".lower():
                 continue
-            style = "red" if e.event in ("auth_failed", "pairing_failed", "pairing_destroyed") or "lockdown" in e.event else ""
+            style = (
+                "red"
+                if e.event in ("auth_failed", "pairing_failed", "pairing_destroyed") or "lockdown" in e.event
+                else ""
+            )
             table.add_row(
                 t(ts(e.ts)), t(e.event, style), t(e.ip), t((e.device_id or "")[:8]), t(detail), key=str(e.seq)
             )
@@ -421,7 +433,9 @@ class GateTUI(App[None]):
                 dev = status["device"]
                 result = Text.assemble(("✓ Paired: ", "bold green"), t(dev["name"]), f"  from {dev['last_ip'] or '?'}")
             elif window is not None:
-                result = Text("This window was replaced by another one (opened elsewhere, e.g. the CLI).", style="yellow")
+                result = Text(
+                    "This window was replaced by another one (opened elsewhere, e.g. the CLI).", style="yellow"
+                )
             else:
                 result = Text(f"Pairing window {status['state']}.", style="yellow")
             self._pairing = None
@@ -438,11 +452,17 @@ class GateTUI(App[None]):
             info.update(Group(*lines))
             return
         left = max(0, int(mine["expires_at"] - time.time()))
-        parts: list[Any] = [Text(f"Pairing window open — {left // 60}:{left % 60:02d} left, one device only", style="bold")]
+        parts: list[Any] = [
+            Text(f"Pairing window open — {left // 60}:{left % 60:02d} left, one device only", style="bold")
+        ]
         if mine.get("warning"):
             parts.append(Text("⚠ " + mine["warning"], style="bold yellow"))
         if mine.get("code"):
-            parts.append(Text.assemble("Code:  ", (mine["code"], "bold reverse"), f"   → type it at {self.admin.config.base_url}/pair"))
+            parts.append(
+                Text.assemble(
+                    "Code:  ", (mine["code"], "bold reverse"), f"   → type it at {self.admin.config.base_url}/pair"
+                )
+            )
         if mine.get("link_url"):
             parts.append(Text.assemble("Link:  ", (mine["link_url"], "underline")))
         if mine.get("fingerprint"):
@@ -603,9 +623,7 @@ class GateTUI(App[None]):
                 self.quit_confirmed = True
                 self.exit()
 
-        self.push_screen(
-            ConfirmScreen("Quit OllamaGate? The server stops and every device must pair again."), done
-        )
+        self.push_screen(ConfirmScreen("Quit OllamaGate? The server stops and every device must pair again."), done)
 
     # ----- device actions ----------------------------------------------------------------
 
@@ -705,7 +723,11 @@ class GateTUI(App[None]):
             self._update_audit(force=True)
 
     def on_key(self, event: Any) -> None:
-        if event.key == "escape" and isinstance(self.focused, Input) and self.focused.id in ("device-search", "audit-filter"):
+        if (
+            event.key == "escape"
+            and isinstance(self.focused, Input)
+            and self.focused.id in ("device-search", "audit-filter")
+        ):
             self.focused.value = ""
             other = "#device-table" if self.focused.id == "device-search" else "#audit-table"
             self._q(other).focus()
@@ -746,4 +768,3 @@ class GateTUI(App[None]):
         client = getattr(self, "_ollama_client", None)
         if client is not None:
             await client.aclose()
-

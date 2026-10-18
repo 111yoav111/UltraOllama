@@ -117,9 +117,7 @@ def test_new_ip_alerts_group_ipv6_by_64():
     from ultraollama.gate.state import DeviceLimits, State
 
     state = State()
-    device = state.add_device(
-        name="p", token_hash="h", token_prefix="p", paired_via="test", limits=DeviceLimits()
-    )
+    device = state.add_device(name="p", token_hash="h", token_prefix="p", paired_via="test", limits=DeviceLimits())
     assert state.touch_device(device, "2001:db8::1", 1, "") is False  # pairing IP
     assert state.touch_device(device, "2001:db8::abcd", 1, "") is False  # same /64
     assert state.touch_device(device, "2001:db8:0:1::1", 1, "") is True  # new /64

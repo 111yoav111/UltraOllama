@@ -151,7 +151,9 @@ class BanMiddleware:
     def _has_valid_credential(self, scope: Scope) -> bool:
         request = Request(scope)
         token = auth.extract_bearer(request.headers) or request.cookies.get(auth.SESSION_COOKIE)
-        return auth.authenticate(self.state, token, client_cert=scope.get(CLIENT_CERT_SCOPE)).result is auth.AuthResult.OK
+        return (
+            auth.authenticate(self.state, token, client_cert=scope.get(CLIENT_CERT_SCOPE)).result is auth.AuthResult.OK
+        )
 
 
 class SecurityHeadersMiddleware:
@@ -405,8 +407,15 @@ def create_app(
                 used = counter.result()
                 state.add_usage(device.id, prompt_tokens=used.prompt_tokens, completion_tokens=used.completion_tokens)
                 if not used.exact:
-                    state.audit_noisy("usage_estimated", ip=ip, device_id=device.id, tokens=used.total, outcome=outcome_name)
-            elif counter is None and sent and outcome_name in ("client_disconnect", "killed") and path in ACCOUNTED_ENDPOINTS:
+                    state.audit_noisy(
+                        "usage_estimated", ip=ip, device_id=device.id, tokens=used.total, outcome=outcome_name
+                    )
+            elif (
+                counter is None
+                and sent
+                and outcome_name in ("client_disconnect", "killed")
+                and path in ACCOUNTED_ENDPOINTS
+            ):
                 # Abandoned before Ollama answered (e.g. stream:false, or during prompt
                 # processing): charge the prompt, about 4 bytes a token, at most a context.
                 estimate = len(body) // 4

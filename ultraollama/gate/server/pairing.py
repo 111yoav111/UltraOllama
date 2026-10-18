@@ -243,7 +243,5 @@ def claim(
     state.touch_device(device, ip, None, ua)
     window.device_id = device.id
     close_window(state, WindowState.USED)
-    state.audit(
-        "pairing_succeeded", ip=ip, device_id=device.id, window_id=window.id, method=matched, user_agent=ua
-    )
+    state.audit("pairing_succeeded", ip=ip, device_id=device.id, window_id=window.id, method=matched, user_agent=ua)
     return ClaimResult(device=device, token=token, client_cert=cert)

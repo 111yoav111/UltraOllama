@@ -11,9 +11,7 @@ from .test_proxy_stream import bearer, wait_for
 def open_window(gate, **kw):
     kw.setdefault("ttl_seconds", 300)
     kw.setdefault("max_attempts", 5)
-    return gate.call(
-        lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint="ab" * 32, **kw)
-    )
+    return gate.call(lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint="ab" * 32, **kw))
 
 
 @pytest.mark.parametrize("path", ["/pair", "/pair/pair.js", "/pair/pair.css"])
@@ -77,7 +75,10 @@ def test_wrong_code_then_lockout(gate, client):
 def test_per_ip_rate_limit(gate_factory, client):
     gate = gate_factory(**{"pairing__requests_per_minute_per_ip": 3, "pairing__max_attempts": 10})
     open_window(gate, max_attempts=10)
-    codes = [client.post(gate.url + "/pair/claim", json={"code": "ZZZZ-ZZZZ", "device_name": "x"}).status_code for _ in range(4)]
+    codes = [
+        client.post(gate.url + "/pair/claim", json={"code": "ZZZZ-ZZZZ", "device_name": "x"}).status_code
+        for _ in range(4)
+    ]
     assert codes == [403, 403, 403, 429]
 
 

@@ -155,12 +155,19 @@ class Notifier:
         text = "OllamaGate: " + message
         channels = []
         if c.ntfy_url:
-            channels.append(("ntfy", lambda: client.post(c.ntfy_url, content=text.encode(), headers={"Title": "OllamaGate"})))
+            channels.append(
+                ("ntfy", lambda: client.post(c.ntfy_url, content=text.encode(), headers={"Title": "OllamaGate"}))
+            )
         if c.telegram_bot_token and c.telegram_chat_id:
-            channels.append(("telegram", lambda: client.post(
-                f"https://api.telegram.org/bot{c.telegram_bot_token}/sendMessage",
-                json={"chat_id": c.telegram_chat_id, "text": text},
-            )))
+            channels.append(
+                (
+                    "telegram",
+                    lambda: client.post(
+                        f"https://api.telegram.org/bot{c.telegram_bot_token}/sendMessage",
+                        json={"chat_id": c.telegram_chat_id, "text": text},
+                    ),
+                )
+            )
         if c.desktop:
             channels.append(("desktop", lambda: asyncio.to_thread(desktop_notify, text)))
         for name, send in channels:

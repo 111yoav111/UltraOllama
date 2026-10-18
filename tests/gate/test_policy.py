@@ -8,7 +8,13 @@ import json
 import pytest
 
 from ultraollama.gate.bans import BanList
-from ultraollama.gate.server.policy import apply_body_policy, filter_model_list, model_allowed, normalize_model, scrub_response
+from ultraollama.gate.server.policy import (
+    apply_body_policy,
+    filter_model_list,
+    model_allowed,
+    normalize_model,
+    scrub_response,
+)
 from ultraollama.gate.server.queue import PriorityGate
 from ultraollama.gate.server.usage import UsageCounter
 from ultraollama.gate.state import DeviceLimits
@@ -34,7 +40,9 @@ def test_clamps_native_options():
 def test_sets_missing_limits_and_keeps_lower_values():
     data = json.loads(apply_body_policy(LIM, "/api/generate", body(model="m", stream=False)).body)
     assert data["options"] == {"num_predict": 512}  # num_ctx is left to Ollama unless asked for
-    data = json.loads(apply_body_policy(LIM, "/api/chat", body(model="m", options={"num_ctx": 2048, "num_predict": 10})).body)
+    data = json.loads(
+        apply_body_policy(LIM, "/api/chat", body(model="m", options={"num_ctx": 2048, "num_predict": 10})).body
+    )
     assert data["options"] == {"num_ctx": 2048, "num_predict": 10}
 
 
@@ -83,20 +91,27 @@ def test_non_model_endpoints_untouched():
     assert apply_body_policy(LIM, "/api/delete", raw).body is raw
 
 
-@pytest.mark.parametrize("path, raw", [
-    # Go merges a repeated object into the first; Python keeps only the last.
-    ("/api/embed", b'{"model":"m","options":{"num_ctx":262144},"options":{}}'),
-    ("/api/chat", b'{"model":"m","options":{"num_ctx":262144},"options":{"num_predict":100}}'),
-])
+@pytest.mark.parametrize(
+    "path, raw",
+    [
+        # Go merges a repeated object into the first; Python keeps only the last.
+        ("/api/embed", b'{"model":"m","options":{"num_ctx":262144},"options":{}}'),
+        ("/api/chat", b'{"model":"m","options":{"num_ctx":262144},"options":{"num_predict":100}}'),
+    ],
+)
 def test_duplicate_keys_cannot_hide_values(path, raw):
     forwarded = apply_body_policy(LIM, path, raw).body
     assert b"262144" not in forwarded and forwarded.count(b'"options"') == 1
 
 
-@pytest.mark.parametrize("raw", [b'{"model":"m","options":{"num_predict":NaN}}', b'{"model":"m","max_tokens":Infinity}'])
+@pytest.mark.parametrize(
+    "raw", [b'{"model":"m","options":{"num_predict":NaN}}', b'{"model":"m","max_tokens":Infinity}']
+)
 def test_nan_and_infinity_are_rejected(raw):
     assert apply_body_policy(LIM, "/api/chat", raw).error == "request body must be JSON"
-    assert json.loads(apply_body_policy(LIM, "/api/chat", body(model="m", keep_alive="nan")).body)["keep_alive"] == "30m"
+    assert (
+        json.loads(apply_body_policy(LIM, "/api/chat", body(model="m", keep_alive="nan")).body)["keep_alive"] == "30m"
+    )
 
 
 def test_registry_endpoints_refuse_insecure():
@@ -134,7 +149,9 @@ def test_ndjson_usage_from_final_line_even_split_across_chunks():
 
 def test_sse_usage_chunk():
     c = UsageCounter("text/event-stream", 0)
-    c.feed(b'data: {"choices":[{}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":6}}\n\ndata: [DONE]\n\n')
+    c.feed(
+        b'data: {"choices":[{}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":6}}\n\ndata: [DONE]\n\n'
+    )
     u = c.result()
     assert (u.prompt_tokens, u.completion_tokens, u.exact) == (5, 6, True)
 
@@ -174,7 +191,10 @@ def test_priority_gate_orders_waiters():
             async with gate.slot(prio):
                 order.append(name)
 
-        tasks = [asyncio.create_task(worker(n, p)) for n, p in [("low", "low"), ("n1", "normal"), ("high", "high"), ("n2", "normal")]]
+        tasks = [
+            asyncio.create_task(worker(n, p))
+            for n, p in [("low", "low"), ("n1", "normal"), ("high", "high"), ("n2", "normal")]
+        ]
         await asyncio.sleep(0.01)
         assert gate.queued == 4
         gate.release()
@@ -339,15 +359,18 @@ def test_embeddings_num_ctx_clamped_only_when_given():
 # ----- response scrubbing ----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("msg, leaks", [
-    ("model 'nope:latest' not found", False),
-    ("model 'library/llama3' not found", False),
-    ("invalid model name", False),
-    ("see https://ollama.com/a/b", False),
-    ("open /home/u/.ollama/models/x: no such file", True),
-    (r"open C:\Users\u\.ollama: denied", True),
-    (r"\\nas\share\blob missing", True),
-])
+@pytest.mark.parametrize(
+    "msg, leaks",
+    [
+        ("model 'nope:latest' not found", False),
+        ("model 'library/llama3' not found", False),
+        ("invalid model name", False),
+        ("see https://ollama.com/a/b", False),
+        ("open /home/u/.ollama/models/x: no such file", True),
+        (r"open C:\Users\u\.ollama: denied", True),
+        (r"\\nas\share\blob missing", True),
+    ],
+)
 def test_scrub_error_messages(msg, leaks):
     out = json.loads(scrub_response("/api/chat", 500, body(error=msg)))
     assert out == ({"error": "upstream error"} if leaks else {"error": msg})

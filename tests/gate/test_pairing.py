@@ -139,9 +139,7 @@ def test_code_cannot_be_used_as_link_secret_and_vice_versa():
 def test_expired_window():
     state = State()
     s = open_window(state, ttl_seconds=60)
-    r = pairing.claim(
-        state, secret=s.code, kind="code", device_name="x", ip=None, user_agent="", now=time.time() + 61
-    )
+    r = pairing.claim(state, secret=s.code, kind="code", device_name="x", ip=None, user_agent="", now=time.time() + 61)
     assert r.error is pairing.ClaimError.CLOSED
     assert state.pairing_history[-1].state is WindowState.EXPIRED
 

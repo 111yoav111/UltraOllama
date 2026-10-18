@@ -185,8 +185,7 @@ class Config:
             raise ConfigError("tls.mode = 'files' requires tls.cert_file and tls.key_file")
         if self.tls.mode == "off" and not is_loopback_host(s.host):
             raise ConfigError(
-                "Plain HTTP is only allowed on a loopback address. "
-                f"server.host = {s.host!r} requires TLS."
+                f"Plain HTTP is only allowed on a loopback address. server.host = {s.host!r} requires TLS."
             )
         if self.tls.client_certs and (self.tls.mode == "off" or self.network.mode == "cloudflare"):
             raise ConfigError(
@@ -197,7 +196,7 @@ class Config:
             raise ConfigError(f"unknown network.mode {self.network.mode!r}")
         if self.network.mode == "cloudflare" and not self.network.trusted_proxies:
             raise ConfigError(
-                "network.mode = 'cloudflare' needs network.trusted_proxies (usually [\"127.0.0.1/32\", \"::1/128\"] "
+                'network.mode = \'cloudflare\' needs network.trusted_proxies (usually ["127.0.0.1/32", "::1/128"] '
                 "for a local cloudflared); otherwise every client looks like the tunnel and bans can't work"
             )
         for cidr in self.network.trusted_proxies:
@@ -234,7 +233,7 @@ class Config:
         for name in ("allow_countries", "deny_countries"):
             codes = [c.strip().upper() for c in getattr(g, name)]
             if any(len(c) != 2 or not c.isascii() or not c.isalpha() for c in codes):
-                raise ConfigError(f"geoip.{name} must be two-letter ISO country codes, e.g. [\"DE\", \"FR\"]")
+                raise ConfigError(f'geoip.{name} must be two-letter ISO country codes, e.g. ["DE", "FR"]')
             setattr(g, name, codes)
         if (g.allow_countries or g.deny_countries) and not g.database:
             raise ConfigError("geoip.allow_countries / deny_countries need geoip.database")
@@ -353,7 +352,7 @@ def load_config(path: Path | None = None, env: typing.Mapping[str, str] | None =
     for name, value in env.items():
         if not name.startswith(ENV_PREFIX) or "__" not in name:
             continue
-        section, _, key = name[len(ENV_PREFIX):].lower().partition("__")
+        section, _, key = name[len(ENV_PREFIX) :].lower().partition("__")
         if section not in SECTIONS:
             raise ConfigError(f"unknown config section in env var {name}")
         _apply(getattr(cfg, section), {key: value}, section)

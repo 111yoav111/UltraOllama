@@ -145,5 +145,9 @@ def test_self_signed_cert_does_not_leak_hostname_or_product(tmp_path):
     cn = parsed.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
     assert cn == "gate.example.com"
     cert2, _ = tls.ensure_self_signed(tmp_path / "loopback", ["localhost", "127.0.0.1"])
-    cn2 = x509.load_pem_x509_certificate(cert2.read_bytes()).subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
+    cn2 = (
+        x509.load_pem_x509_certificate(cert2.read_bytes())
+        .subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0]
+        .value
+    )
     assert cn2 == "localhost"

@@ -191,9 +191,7 @@ _ZERO_USAGE = UsageDay()  # returned by reads with no data; never mutated
 
 
 class State:
-    def __init__(
-        self, audit_size: int = 5000, request_log_size: int = 5000, bans: BanList | None = None
-    ) -> None:
+    def __init__(self, audit_size: int = 5000, request_log_size: int = 5000, bans: BanList | None = None) -> None:
         self._devices: dict[str, Device] = {}
         self._device_by_token_hash: dict[str, str] = {}
         self.audit_log: deque[AuditEntry] = deque(maxlen=audit_size)
@@ -234,9 +232,7 @@ class State:
 
     # ----- audit / request log -------------------------------------------------
 
-    def audit(
-        self, event: str, *, ip: str | None = None, device_id: str | None = None, **detail: Any
-    ) -> AuditEntry:
+    def audit(self, event: str, *, ip: str | None = None, device_id: str | None = None, **detail: Any) -> AuditEntry:
         self.audit_seq += 1
         country = self.geo.country(ip) if self.geo is not None and ip else None
         if country:

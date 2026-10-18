@@ -36,14 +36,24 @@ def test_lookup_and_rules():
 
 
 def test_config_validation(tmp_path):
-    cfg = load_config(env={"OLLAMAGATE_CONFIG_DIR": str(tmp_path), "OLLAMAGATE_GEOIP__DATABASE": "x.mmdb",
-                           "OLLAMAGATE_GEOIP__ALLOW_COUNTRIES": "de, at"})
+    cfg = load_config(
+        env={
+            "OLLAMAGATE_CONFIG_DIR": str(tmp_path),
+            "OLLAMAGATE_GEOIP__DATABASE": "x.mmdb",
+            "OLLAMAGATE_GEOIP__ALLOW_COUNTRIES": "de, at",
+        }
+    )
     assert cfg.geoip.allow_countries == ["DE", "AT"]
     with pytest.raises(ConfigError):
         load_config(env={"OLLAMAGATE_CONFIG_DIR": str(tmp_path), "OLLAMAGATE_GEOIP__DENY_COUNTRIES": "US"})
     with pytest.raises(ConfigError):
-        load_config(env={"OLLAMAGATE_CONFIG_DIR": str(tmp_path), "OLLAMAGATE_GEOIP__DATABASE": "x",
-                         "OLLAMAGATE_GEOIP__DENY_COUNTRIES": "USA"})
+        load_config(
+            env={
+                "OLLAMAGATE_CONFIG_DIR": str(tmp_path),
+                "OLLAMAGATE_GEOIP__DATABASE": "x",
+                "OLLAMAGATE_GEOIP__DENY_COUNTRIES": "USA",
+            }
+        )
 
 
 def test_blocked_country_is_refused_even_with_a_token(gate_factory, client):

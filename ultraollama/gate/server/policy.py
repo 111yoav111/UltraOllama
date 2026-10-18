@@ -73,8 +73,14 @@ def classify_endpoint(method: str, path: str) -> EndpointKind | None:
 
 # Endpoints whose JSON body names a model that must be on the device's allowlist.
 _MODEL_ENDPOINTS = {
-    "/api/generate", "/api/chat", "/api/embed", "/api/embeddings", "/api/show",
-    "/v1/chat/completions", "/v1/completions", "/v1/embeddings",
+    "/api/generate",
+    "/api/chat",
+    "/api/embed",
+    "/api/embeddings",
+    "/api/show",
+    "/v1/chat/completions",
+    "/v1/completions",
+    "/v1/embeddings",
 }
 # Endpoints that generate text (and therefore get output-length clamps).
 _GENERATE_API = {"/api/generate", "/api/chat"}
@@ -93,7 +99,7 @@ class PolicyResult:
 
 
 def normalize_model(name: str) -> str:
-    """"llama3" and "llama3:latest" are the same model to Ollama."""
+    """ "llama3" and "llama3:latest" are the same model to Ollama."""
     name = name.strip().lower()
     return name if ":" in name.rsplit("/", 1)[-1] else name + ":latest"
 
@@ -268,7 +274,8 @@ def filter_model_list(limits: DeviceLimits, path: str, body: bytes) -> bytes:
     if not isinstance(data, dict) or not isinstance(data.get(list_key), list):
         return json.dumps({list_key: []}).encode()
     data[list_key] = [
-        m for m in data[list_key]
+        m
+        for m in data[list_key]
         if isinstance(m, dict) and isinstance(m.get(name_key), str) and model_allowed(limits, m[name_key])
     ]
     return json.dumps(data).encode()
@@ -304,7 +311,11 @@ def _scrub_error(body: bytes) -> bytes:
 
 def _scrub_details(item: object) -> None:
     details = item.get("details") if isinstance(item, dict) else None
-    if isinstance(details, dict) and isinstance(details.get("parent_model"), str) and has_host_path(details["parent_model"]):
+    if (
+        isinstance(details, dict)
+        and isinstance(details.get("parent_model"), str)
+        and has_host_path(details["parent_model"])
+    ):
         details["parent_model"] = ""
 
 

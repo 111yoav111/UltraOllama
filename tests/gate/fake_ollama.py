@@ -67,7 +67,9 @@ def make_fake_ollama() -> tuple[Starlette, Recorder]:
         delay = float(body.get("fake_delay", 0.0))
         model = body.get("model", "test")
         if model == "missing-blob":  # a raw Go error, as Ollama sends for a damaged model
-            return JSONResponse({"error": "open /srv/secret/.ollama/models/blobs/sha256-ab: no such file"}, status_code=500)
+            return JSONResponse(
+                {"error": "open /srv/secret/.ollama/models/blobs/sha256-ab: no such file"}, status_code=500
+            )
         await asyncio.sleep(float(body.get("fake_first_delay", 0.0)))  # e.g. model loading
         if body.get("stream") is False:
             return JSONResponse(
@@ -94,7 +96,9 @@ def make_fake_ollama() -> tuple[Starlette, Recorder]:
         lines = [
             "data: " + json.dumps({"choices": [{"delta": {"content": f"tok{i}"}}]}) + "\n\n" for i in range(chunks)
         ]
-        lines.append("data: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": chunks}}) + "\n\n")
+        lines.append(
+            "data: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": chunks}}) + "\n\n"
+        )
         lines.append("data: [DONE]\n\n")
         return StreamingResponse(stream_lines(lines, delay), media_type="text/event-stream")
 

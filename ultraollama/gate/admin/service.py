@@ -251,8 +251,14 @@ class Admin:
     def list_bans(self) -> list[dict[str, Any]]:
         now = time.time()
         return [
-            {"key": b.key, "reason": b.reason, "created_at": b.created_at, "until": b.until,
-             "manual": b.manual, "strikes": b.strikes}
+            {
+                "key": b.key,
+                "reason": b.reason,
+                "created_at": b.created_at,
+                "until": b.until,
+                "manual": b.manual,
+                "strikes": b.strikes,
+            }
             for b in self.state.bans.bans.values()
             if b.active(now)
         ]

@@ -84,7 +84,9 @@ def test_per_ip_connection_cap(gate_factory):
 def test_concurrency_limit(gate_factory, client):
     gate = gate_factory(**{"limits__max_concurrent": 1})
     with client.stream(
-        "POST", gate.url + "/api/chat", headers=bearer(gate.token),
+        "POST",
+        gate.url + "/api/chat",
+        headers=bearer(gate.token),
         json={"model": "m", "fake_chunks": 100, "fake_delay": 0.05},
     ) as r:
         lines = r.iter_lines()  # keep a reference: a dropped generator closes the connection
@@ -115,7 +117,9 @@ def test_shutdown_with_active_stream_is_prompt(gate_factory, client):
     def consume():
         try:
             with client.stream(
-                "POST", gate.url + "/api/chat", headers=bearer(gate.token),
+                "POST",
+                gate.url + "/api/chat",
+                headers=bearer(gate.token),
                 json={"model": "m", "fake_chunks": 1000, "fake_delay": 0.05},
             ) as r:
                 result["lines"] = [line for line in r.iter_lines() if line]
@@ -158,7 +162,9 @@ def test_expired_token_over_http(gate, client):
 
 def test_sweep_kills_stream_of_expired_device(gate, client):
     with client.stream(
-        "POST", gate.url + "/api/chat", headers=bearer(gate.token),
+        "POST",
+        gate.url + "/api/chat",
+        headers=bearer(gate.token),
         json={"model": "m", "fake_chunks": 400, "fake_delay": 0.05},
     ) as r:
         lines = r.iter_lines()
@@ -254,4 +260,3 @@ def test_silent_tls_client_is_dropped(fake_ollama, tmp_path, monkeypatch):
             assert time.monotonic() - start < 3
     finally:
         server.stop()
-

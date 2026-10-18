@@ -135,7 +135,10 @@ def test_body_size_limit(gate_factory, client):
 
 def test_streaming_ndjson_passthrough(gate, client):
     with client.stream(
-        "POST", gate.url + "/api/chat", headers=bearer(gate.token), json={"model": "m", "fake_chunks": 5, "fake_delay": 0.05}
+        "POST",
+        gate.url + "/api/chat",
+        headers=bearer(gate.token),
+        json={"model": "m", "fake_chunks": 5, "fake_delay": 0.05},
     ) as r:
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("application/x-ndjson")
@@ -277,8 +280,7 @@ def test_bogus_content_length(gate):
 
     host, port = gate.url.removeprefix("http://").split(":")
     raw = (
-        f"POST /api/chat HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {gate.token}\r\n"
-        "Content-Length: abc\r\n\r\n"
+        f"POST /api/chat HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {gate.token}\r\nContent-Length: abc\r\n\r\n"
     ).encode()
     with socket.create_connection((host, int(port)), timeout=5) as s:
         s.sendall(raw)

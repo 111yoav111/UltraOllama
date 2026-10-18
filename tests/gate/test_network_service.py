@@ -28,7 +28,10 @@ def fake_tailscale(tmp_path: Path, state: str = "Running", cert_ok: bool = True)
     def run(cmd):
         calls.append(cmd)
         if cmd[:2] == ["tailscale", "status"]:
-            status = {"BackendState": state, "Self": {"DNSName": "my-pc.tail1234.ts.net.", "TailscaleIPs": ["100.101.102.103", "fd7a:115c:a1e0::1"]}}
+            status = {
+                "BackendState": state,
+                "Self": {"DNSName": "my-pc.tail1234.ts.net.", "TailscaleIPs": ["100.101.102.103", "fd7a:115c:a1e0::1"]},
+            }
             return subprocess.CompletedProcess(cmd, 0, json.dumps(status), "")
         if cmd[:2] == ["tailscale", "cert"] and cert_ok:
             cert_file, key_file = Path(cmd[cmd.index("--cert-file") + 1]), Path(cmd[cmd.index("--key-file") + 1])
@@ -67,7 +70,9 @@ def test_tailscale_mode_keeps_explicit_settings(tmp_path):
     assert not any(c[:2] == ["tailscale", "cert"] for c in calls)
 
 
-@pytest.mark.parametrize("state,cert_ok,match", [("Stopped", True, "not running"), ("Running", False, "HTTPS certificates")])
+@pytest.mark.parametrize(
+    "state,cert_ok,match", [("Stopped", True, "not running"), ("Running", False, "HTTPS certificates")]
+)
 def test_tailscale_problems_are_explained(tmp_path, state, cert_ok, match):
     cfg = Config()
     cfg.config_dir = tmp_path
@@ -79,7 +84,9 @@ def test_tailscale_problems_are_explained(tmp_path, state, cert_ok, match):
 
 def test_cloudflare_mode(tmp_path):
     p = tmp_path / "config.toml"
-    p.write_text('[network]\nmode = "cloudflare"\n[tls]\nmode = "off"\n[server]\npublic_url = "https://ai.example.com"\n')
+    p.write_text(
+        '[network]\nmode = "cloudflare"\n[tls]\nmode = "off"\n[server]\npublic_url = "https://ai.example.com"\n'
+    )
     cfg = load_config(p, env={})
     assert cfg.network.trusted_proxies == ["127.0.0.1/32", "::1/128"]  # the local cloudflared
     apply_network_mode(cfg)
@@ -191,8 +198,11 @@ def test_notifier_rate_limited_and_off_by_default():
 
 def test_notify_config_validation(tmp_path):
     p = tmp_path / "c.toml"
-    for bad in ('[notify]\nntfy_url = "http://ntfy.sh/x"\n', '[notify]\ntelegram_bot_token = "t"\n',
-                '[notify]\nevents = ["everything"]\n'):
+    for bad in (
+        '[notify]\nntfy_url = "http://ntfy.sh/x"\n',
+        '[notify]\ntelegram_bot_token = "t"\n',
+        '[notify]\nevents = ["everything"]\n',
+    ):
         p.write_text(bad)
         with pytest.raises(ConfigError):
             load_config(p, env={})
@@ -256,4 +266,6 @@ def test_service_keeps_the_config_dir(tmp_path, monkeypatch):
     linux = service.plan(None, platform="linux", home=tmp_path)
     assert f"/usr/bin/env OLLAMAGATE_CONFIG_DIR={tmp_path / 'og'}" in linux.content
     assert linux.activate[-1][-1]  # enable-linger gets a real user name
-    assert f'set "OLLAMAGATE_CONFIG_DIR={tmp_path / "og"}"' in service.plan(None, platform="win32", home=tmp_path).content
+    assert (
+        f'set "OLLAMAGATE_CONFIG_DIR={tmp_path / "og"}"' in service.plan(None, platform="win32", home=tmp_path).content
+    )

@@ -59,7 +59,9 @@ def csrf_token(key: bytes, token: str) -> str:
     return hmac.new(key, b"csrf:" + hash_token(token).encode(), hashlib.sha256).hexdigest()[:32]
 
 
-def extract_credential(headers: Mapping[str, str], cookies: Mapping[str, str], csrf_key: bytes) -> tuple[str | None, bool]:
+def extract_credential(
+    headers: Mapping[str, str], cookies: Mapping[str, str], csrf_key: bytes
+) -> tuple[str | None, bool]:
     """Return (token, via_cookie).
 
     A bearer token always wins. A session cookie only counts when the request
@@ -119,9 +121,7 @@ def authenticate(
         return AuthOutcome(AuthResult.INVALID)
     # mTLS: a device that was issued a certificate must always present it, so a
     # leaked token alone is useless. Checked before expiry/suspension on purpose.
-    if device.client_cert_fp is not None and not hmac.compare_digest(
-        device.client_cert_fp, client_cert or ""
-    ):
+    if device.client_cert_fp is not None and not hmac.compare_digest(device.client_cert_fp, client_cert or ""):
         return AuthOutcome(AuthResult.NO_CERT, device)
     if device.token_expires_at is not None and now >= device.token_expires_at:
         return AuthOutcome(AuthResult.EXPIRED, device)

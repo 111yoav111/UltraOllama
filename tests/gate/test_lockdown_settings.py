@@ -19,7 +19,9 @@ from .test_proxy_stream import bearer, wait_for
 
 def test_lockdown_rejects_everything_but_keeps_devices(admin_gate, client):  # noqa: F811
     gate, _ = admin_gate
-    gate.call(lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5))
+    gate.call(
+        lambda: pairing.open_window(gate.state, base_url=gate.url, fingerprint=None, ttl_seconds=60, max_attempts=5)
+    )
     r = CliRunner().invoke(cli, ["lockdown", "on"])
     assert r.exit_code == 0 and "LOCKDOWN on" in r.output
     assert client.get(gate.url + "/api/tags", headers=bearer(gate.token)).status_code == 503
@@ -40,7 +42,9 @@ def test_lockdown_rejects_everything_but_keeps_devices(admin_gate, client):  # n
 def test_lockdown_cuts_active_stream(gate, client):
     admin = Admin(gate.state, gate.app.state.config, None)
     with client.stream(
-        "POST", gate.url + "/api/chat", headers=bearer(gate.token),
+        "POST",
+        gate.url + "/api/chat",
+        headers=bearer(gate.token),
         json={"model": "m", "fake_chunks": 400, "fake_delay": 0.05},
     ) as r:
         lines = r.iter_lines()
@@ -60,7 +64,10 @@ def test_settings_cli(admin_gate):  # noqa: F811
     assert r.exit_code == 1 and "not changeable" in r.output
     r = CliRunner().invoke(cli, ["settings", "set", "limits.max_concurrent", "0"])
     assert r.exit_code == 1
-    assert CliRunner().invoke(cli, ["settings", "set", "server.public_url", "https://pc.tailnet.ts.net:8443"]).exit_code == 0
+    assert (
+        CliRunner().invoke(cli, ["settings", "set", "server.public_url", "https://pc.tailnet.ts.net:8443"]).exit_code
+        == 0
+    )
     assert gate.app.state.config.base_url == "https://pc.tailnet.ts.net:8443"
 
 
@@ -70,7 +77,11 @@ def test_settings_type_checks():
 
     from ultraollama.gate.admin.ipc import AdminError
 
-    for key, value in [("pairing.ttl_seconds", True), ("pairing.ttl_seconds", "abc"), ("limits.allow_model_management", "maybe")]:
+    for key, value in [
+        ("pairing.ttl_seconds", True),
+        ("pairing.ttl_seconds", "abc"),
+        ("limits.allow_model_management", "maybe"),
+    ]:
         with pytest.raises(AdminError):
             admin.set_setting(key, value)
     assert admin.set_setting("limits.allow_model_management", "on")["limits.allow_model_management"] is True
@@ -91,7 +102,9 @@ def test_usage_rollup_and_model_capture(gate, client):
 def test_current_model_shown_while_streaming(gate, client):
     admin = Admin(gate.state, gate.app.state.config, None)
     with client.stream(
-        "POST", gate.url + "/api/chat", headers=bearer(gate.token),
+        "POST",
+        gate.url + "/api/chat",
+        headers=bearer(gate.token),
         json={"model": "qwen2:7b", "fake_chunks": 50, "fake_delay": 0.05},
     ) as r:
         lines = r.iter_lines()

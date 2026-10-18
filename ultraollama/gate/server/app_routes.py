@@ -86,7 +86,9 @@ def register_app_routes(
         if state.lockdown or device is None:
             return unauthorized()
         ip = client_ip(request)
-        if state.touch_device(device, ip, request.client.port if request.client else None, request.headers.get("user-agent", "")):
+        if state.touch_device(
+            device, ip, request.client.port if request.client else None, request.headers.get("user-agent", "")
+        ):
             state.audit("device_new_ip", ip=ip, device_id=device.id)
         token = request.cookies[auth.SESSION_COOKIE]
         return JSONResponse({"name": device.name, "csrf": auth.csrf_token(state.csrf_key, token)})

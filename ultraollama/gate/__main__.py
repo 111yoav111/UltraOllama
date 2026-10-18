@@ -341,7 +341,11 @@ def _print_device(d: dict[str, Any]) -> None:
         ("Name", safe(d["name"])),
         ("Status", d["status"]),
         ("Paired via", f"{d['paired_via']} at {_ts(d['paired_at'])}"),
-        ("Last seen", f"{_ts(d['last_seen'])} from {safe(d['last_ip'] or '-')}" + (f" ({safe(d['last_country'])})" if d.get("last_country") else "")),
+        (
+            "Last seen",
+            f"{_ts(d['last_seen'])} from {safe(d['last_ip'] or '-')}"
+            + (f" ({safe(d['last_country'])})" if d.get("last_country") else ""),
+        ),
         ("User agent", safe(d["user_agent"] or "-")),
         ("Token", d["token_prefix"]),
         ("Token expires", _ts(d["token_expires_at"]) if d["token_expires_at"] else "never"),
@@ -447,7 +451,9 @@ def devices_model_management(
 def status(config_path: Optional[Path] = ConfigOption) -> None:
     """Show the dashboard: URL, devices, streams, requests, pairing and lockdown state."""
     d = _call(config_path, "dashboard")
-    pairing_state = "closed" if d["pairing"] is None else f"open ({int(d['pairing']['expires_at'] - time.time())}s left)"
+    pairing_state = (
+        "closed" if d["pairing"] is None else f"open ({int(d['pairing']['expires_at'] - time.time())}s left)"
+    )
     rows = [
         ("Public URL", d["base_url"]),
         ("TLS", d["tls_mode"]),
@@ -529,8 +535,10 @@ def devices_limits(
         }.items()
         if v is not None
     }
-    d = _call(config_path, "devices.limits", ref=device_id, **changes) if changes else _call(
-        config_path, "devices.show", ref=device_id
+    d = (
+        _call(config_path, "devices.limits", ref=device_id, **changes)
+        if changes
+        else _call(config_path, "devices.show", ref=device_id)
     )
     typer.echo(f"Limits for {safe(d['name'])}:")
     for key, value in d["limits"].items():
