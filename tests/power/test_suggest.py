@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
+from ultraollama.common.ollama_client import InstalledModel
 from ultraollama.power.admin.ipc import AdminError
 from ultraollama.power.admin.service import Admin
 from ultraollama.power.config import Config
@@ -16,7 +17,6 @@ from ultraollama.power.hub.planner import GIB, Device
 from ultraollama.power.hub.runtime import Hub
 from ultraollama.power.hub.suggest import catalog_info, load_catalog, pool_devices, suggest, verdict
 from ultraollama.power.llamacpp.install import Pins
-from ultraollama.power.ollama.client import InstalledModel
 from ultraollama.power.state import StateStore
 
 from .tiny_gguf import write_tiny_llama

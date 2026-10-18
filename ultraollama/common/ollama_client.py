@@ -1,4 +1,4 @@
-"""Ask the local Ollama for its version and loaded models (adapted from OllamaGate).
+"""Ask the local Ollama for its version, loaded and installed models (both doors' status views).
 
 A loaded model whose ``size_vram`` is below its ``size`` is partly on the CPU:
 Ollama *spilled* layers to system RAM, which is slow. That is exactly the
@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from ...common.textsafe import safe_text
+from .textsafe import safe_text
 
 PROBE_TIMEOUT = 3.0
 # Our own status polls identify themselves (visible in Ollama's logs).

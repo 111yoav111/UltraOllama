@@ -22,10 +22,10 @@ from typing import Any
 
 import httpx
 
+from ...common.ollama_client import OllamaStatus, human_bytes, probe
 from .. import __version__
 from ..config import Config, is_loopback_host
 from ..eventlog import EventLog, NullEventLog
-from ..ollama.client import OllamaStatus, human_bytes, probe
 from ..scheduling.request_queue import RequestGate
 from ..scheduling.task_pool import TaskPriority
 from ..state import StateStore

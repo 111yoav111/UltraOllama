@@ -18,10 +18,10 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
 
+from ...common.ollama_client import human_bytes  # noqa: F401
 from ...common.textsafe import safe
 from ..cli_common import duration, ts  # noqa: F401 - re-exported for the TUIs
 from ..cli_common import gb as gib  # noqa: F401
-from ..ollama.client import human_bytes  # noqa: F401
 
 
 def t(value: Any, style: str = "") -> Text:

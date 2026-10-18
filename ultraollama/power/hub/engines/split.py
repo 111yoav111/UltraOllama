@@ -45,6 +45,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from ....common.aio import reap, wait_for
+from ....common.ollama_client import PROBE_HEADERS, human_bytes, parse_ps
 from ....common.textsafe import safe_text
 from ...childproc import spawn
 from ...core.tunnel import TunnelError, TunnelIdentity, check_cert_pem
@@ -53,7 +54,6 @@ from ...llamacpp.binaries import LlamaCpp, llamacpp_env, preferred
 from ...llamacpp.install import Pins
 from ...llamacpp.manager import LlamaCppUnavailable, ensure
 from ...ollama.blobs import ModelFiles, ModelUnavailable, resolve
-from ...ollama.client import PROBE_HEADERS, human_bytes, parse_ps
 from ...scheduling.request_queue import RequestGate
 from ..planner import MIB, Device, PlanError, SplitPlan, fits_on_hub, plan_split
 from ..plans import AWAY, PERMANENT, TRANSIENT, SplitSpec, layout_problem

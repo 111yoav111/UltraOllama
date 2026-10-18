@@ -12,11 +12,11 @@ from typing import Any
 import httpx
 import pytest
 
+from ultraollama.common.ollama_client import InstalledModel
 from ultraollama.power.config import Config
 from ultraollama.power.hub import plans as plans_mod
 from ultraollama.power.hub.benchmark import make_prompt
 from ultraollama.power.hub.runtime import Hub
-from ultraollama.power.ollama.client import InstalledModel
 from ultraollama.power.state import StateStore
 
 from .conftest import wait_for

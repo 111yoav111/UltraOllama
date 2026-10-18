@@ -426,7 +426,7 @@ async def _run_hub_tui(the_hub: Any, server: Any, server_task: Any, log_lines: d
 
 
 def _human(n: int) -> str:
-    from .ollama.client import human_bytes
+    from ..common.ollama_client import human_bytes
 
     return human_bytes(n)
 

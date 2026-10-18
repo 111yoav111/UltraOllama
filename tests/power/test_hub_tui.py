@@ -159,7 +159,7 @@ async def test_slash_from_overview_types_into_the_filter(tmp_path, hub_key):  # 
 
 
 async def test_models_tab_pins_and_shows_why(tmp_path, hub_key):  # noqa: F811
-    from ultraollama.power.ollama.client import InstalledModel
+    from ultraollama.common.ollama_client import InstalledModel
 
     s = Setup(tmp_path, hub_key)
     await s.start()

@@ -26,12 +26,12 @@ from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Static, TabbedContent, TabPane
 
+from ...common.ollama_client import OllamaStatus, human_bytes, probe
 from ...common.textsafe import safe
 from .. import qr
 from ..admin.ipc import AdminError
 from ..admin.service import RUNTIME_SETTINGS, Admin
 from ..config import is_loopback_host
-from ..ollama_status import OllamaStatus, human_bytes, probe
 from ..server.tls import format_fingerprint
 from .widgets import ACTIVITY_DOT, ConfirmScreen, InputScreen, MessageScreen, ago, duration, t, ts
 

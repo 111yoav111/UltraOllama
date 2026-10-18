@@ -175,7 +175,7 @@ def test_probe_tolerates_garbage():
 
     import httpx
 
-    from ultraollama.gate.ollama_status import probe
+    from ultraollama.common.ollama_client import probe
 
     def handler(request):
         if request.url.path == "/api/version":

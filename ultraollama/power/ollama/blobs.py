@@ -26,9 +26,9 @@ from typing import Any
 
 import httpx
 
+from ...common.ollama_client import PROBE_HEADERS
 from ...common.textsafe import safe_text
 from ..llamacpp.archs import architecture_problem
-from .client import PROBE_HEADERS
 from .gguf import GGUFError, GGUFInfo, read_gguf
 
 SHOW_TIMEOUT = 30.0

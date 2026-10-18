@@ -10,11 +10,11 @@ from pathlib import Path
 import httpx
 import pytest
 
+from ultraollama.common.ollama_client import probe
 from ultraollama.common.textsafe import safe_text
 from ultraollama.gate import doctor, geoip, network, service
 from ultraollama.gate.bans import BanList
 from ultraollama.gate.config import Config, ConfigError, GeoIPConfig, load_config
-from ultraollama.gate.ollama_status import probe
 from ultraollama.gate.state import State
 
 # ----- config ------------------------------------------------------------------------------
