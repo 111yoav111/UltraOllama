@@ -107,9 +107,7 @@ class ControlServer:
         self.emit = emit
         self.networks = [ipaddress.ip_network(c, strict=False) for c in config.allowed_networks]
         bans = bans or BansConfig()
-        self.bans = BanList(
-            bans.failures, bans.window_seconds, bans.ban_seconds, bans.max_ban_seconds, evict_when_full=False
-        )
+        self.bans = BanList(bans.failures, bans.window_seconds, bans.ban_seconds, bans.max_ban_seconds)
         self.server: asyncio.AbstractServer | None = None
         self._tests: dict[str, _NetTest] = {}
         self._tasks: set[asyncio.Task[Any]] = set()

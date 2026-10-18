@@ -403,7 +403,10 @@ def test_ban_table_is_bounded(monkeypatch):
         bans.record_failure(f"2001:db8:0:{i:x}::1", "auth", fingerprint=str(i), now=1000.0 + i)
     assert len(bans.bans) <= 5 and len(bans._strikes) <= 5
     assert bans.bans[keep.key] is keep  # manual bans are never evicted
-    assert bans.banned("2001:db8:0:13::1", now=1020.0) is not None  # the newest is kept
+    # A full table keeps every active ban (the owner's rule since the merge): the first ones stay,
+    # later offenders aren't banned until room frees up.
+    assert bans.banned("2001:db8:0:0::1", now=1020.0) is not None
+    assert bans.banned("2001:db8:0:13::1", now=1020.0) is None
 
 
 def test_noisy_audit_has_a_global_cap():

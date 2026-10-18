@@ -784,7 +784,7 @@ def test_active_bans_survive_a_full_table(monkeypatch):
     from ultraollama.common import bans as bans_mod
 
     monkeypatch.setattr(bans_mod, "MAX_TRACKED_CLIENTS", 10)
-    bans = bans_mod.BanList(threshold=1, window_seconds=60, ban_seconds=600, max_ban_seconds=600, evict_when_full=False)
+    bans = bans_mod.BanList(threshold=1, window_seconds=60, ban_seconds=600, max_ban_seconds=600)
     for i in range(10):
         _fail(bans, f"10.0.0.{i}", now=0)
     for i in range(50):

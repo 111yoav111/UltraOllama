@@ -12,10 +12,9 @@ handled per /64 (see ``client_key``).
 Loopback clients are never banned automatically at the gate, so the owner
 can't lock themselves out while testing; the helpers' control plane counts
 them like anyone else (``exempt_loopback=False``), as OllamaPower always did.
-When the table is full, ``evict_when_full`` decides: the gate drops the
-auto-ban that ends soonest, so the newest attacker is still banned
-(OllamaGate's rule); the control plane keeps every active ban, so flooding it
-from many addresses can't un-ban anyone (OllamaPower's rule).
+A full table keeps every active ban (the owner's choice for the merge), so
+flooding it from many addresses can't un-ban anyone; a new offender is
+banned again once older bans run out.
 """
 
 from __future__ import annotations
@@ -59,13 +58,11 @@ class BanList:
         window_seconds: float = 600,
         ban_seconds: float = 3600,
         max_ban_seconds: float = 7 * 86400,
-        evict_when_full: bool = True,
     ) -> None:
         self.threshold = threshold
         self.window = window_seconds
         self.ban_seconds = ban_seconds
         self.max_ban_seconds = max_ban_seconds
-        self.evict_when_full = evict_when_full
         self.bans: dict[str, Ban] = {}
         self._failures: OrderedDict[str, deque[tuple[float, str]]] = OrderedDict()  # (time, fingerprint)
         self._strikes: OrderedDict[str, tuple[int, float]] = OrderedDict()  # key -> (count, when the last ban ended)
@@ -128,9 +125,8 @@ class BanList:
             return None
         if len(self.bans) >= MAX_TRACKED_CLIENTS:
             self.sweep(now)
-            auto = [b for b in self.bans.values() if not b.manual]
-            if len(self.bans) >= MAX_TRACKED_CLIENTS and not (self.evict_when_full and auto):
-                return None  # every slot holds a ban we keep
+            if len(self.bans) >= MAX_TRACKED_CLIENTS:
+                return None  # every slot holds an active ban: keep them all
         del self._failures[key]
         count, last_until = self._strikes.get(key, (0, 0.0))
         if now - last_until > STRIKE_MEMORY_SECONDS:
@@ -141,10 +137,6 @@ class BanList:
         if len(self._strikes) >= MAX_TRACKED_CLIENTS:
             self._strikes.popitem(last=False)
         self._strikes[key] = (count, now + duration)
-        if len(self.bans) >= MAX_TRACKED_CLIENTS:
-            # Full (someone with a huge address range): drop the auto-ban that ends soonest.
-            auto = [b for b in self.bans.values() if not b.manual]
-            del self.bans[min(auto, key=lambda b: b.until or 0.0).key]
         ban = Ban(key=key, reason=reason, created_at=now, until=now + duration, manual=False, strikes=count)
         self.bans[key] = ban
         return ban
