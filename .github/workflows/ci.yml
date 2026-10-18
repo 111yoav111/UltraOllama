@@ -1,23 +1,30 @@
 name: CI
 
-# Kept cheap on purpose (Windows minutes count 2x, macOS 10x):
-# - runs on pushes to main/dev and on pull requests, not on every branch push
-# - skips docs-only changes (the gate README and the example configs are still
-#   tested, see tests/gate/test_docs_in_sync.py; later patterns override earlier ones)
-# - Linux 3.11-3.13 plus one Windows job by default; the full Linux/Windows/macOS
-#   grid via "Run workflow" (full_matrix)
-# Tests also run locally before every push
+# Runs only where a result matters, to save Actions minutes (Windows counts 2x, macOS 10x):
+# - pull requests into main once they are ready for review (drafts don't run):
+#   lint and packaging, then Linux tests on the oldest and newest Python
+# - merges into main: Linux 3.11-3.13 plus one Windows job
+# - release tags (v*) and "Run workflow" with full_matrix: Linux, Windows and macOS
+# - once a month: the dependency audit only (new advisories for pinned packages)
+# Pushes to other branches never run it, and docs-only changes are skipped (the gate's
+# README and the example configs are tested, see tests/; later patterns override earlier
+# ones). Tests run locally before every push
 # (`ruff check . && ruff format --check . && python -m pytest -q`).
 on:
-  push:
-    branches: [main, dev]
-    paths: ["**", "!**.md", "docs/ollamagate/README.md"]
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["**", "!**.md", "docs/ollamagate/README.md"]
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["**", "!**.md", "docs/ollamagate/README.md"]
+  schedule:
+    - cron: "17 6 3 * *"  # 06:17 UTC on the 3rd of each month
   workflow_dispatch:
     inputs:
       full_matrix:
-        description: "Also test on Windows and macOS (uses many more minutes)"
+        description: "Test on Linux, Windows and macOS (uses many more minutes)"
         type: boolean
         default: false
 
@@ -25,21 +32,22 @@ permissions:
   contents: read
 
 concurrency:
+  # A newer push to the same PR or branch makes the older run pointless.
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
+    # Lint and packaging first: a typo fails in a minute instead of after the whole grid.
+    needs: checks
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: true
       matrix:
-        os: ${{ fromJSON(inputs.full_matrix && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
-        python: ["3.11", "3.12", "3.13"]
-        include:
-          # Always test on Windows once, on the oldest supported Python (merged
-          # into the grid when full_matrix already has it).
-          - os: windows-latest
-            python: "3.11"
+        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || inputs.full_matrix) && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11","3.13"]' || '["3.11","3.12","3.13"]') }}
+        # A merge into main also runs one Windows job, on the oldest supported Python.
+        include: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '[{"os":"windows-latest","python":"3.11"}]' || '[]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -57,6 +65,7 @@ jobs:
 
   checks:
     # Lint, packaging smoke test and dependency audit in one short job.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
