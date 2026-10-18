@@ -1,5 +1,8 @@
 # OllamaPower
 
+> [!NOTE]
+> OllamaPower's README as it was when the project became UltraOllama, kept for reference. The current one: [README](../../README.md). Commands are now `ultraollama gate ...` / `ultraollama power ...`; the old names still work.
+
 **Run models bigger than any PC you own, by pooling the PCs you already have.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

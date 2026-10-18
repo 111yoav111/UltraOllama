@@ -259,10 +259,12 @@ commit per feature, each with tests and a README section:
 | 3 | Pool-aware device policy: allowlists can name `@hub` and `@split`; split-mode models need `allow_split` (off by default); an untrusted device never stops someone else's split session. | `feat(policy): pool-aware device policy` |
 | 4 | `/app` shows what the pool can run (read-only, sanitized, from an in-process-only hub route). | `feat(app): show what the pool can run in the browser chat` |
 | 5 | Helpers pair with a one-time code, QR or link. The code never crosses the wire: both sides prove it with an HMAC bound to the hub key's fingerprint and the node id, which bootstraps the key pin and a per-helper token (stored hashed). The control plane's existing encrypted, pinned channel is unchanged. Revoking a helper drops it and refuses its node id, like revoking a device. `control.allow_cluster_token` (default `true`) turns the shared token off once every helper is paired. | `feat(helpers): pair helpers with a code, link or QR; revoke one helper` |
+| 6 | Helpers outside the LAN over Tailscale (experimental, `control.remote_helpers`, off by default): paired helpers only, always the secure tunnel, any non-LAN address but a tailnet one refused, and a last resort in a plan (LAN devices fill first; a plan without remote helpers is tried first). The README says plainly that MoE models are the realistic case. | `feat(helpers): helpers outside the LAN over Tailscale (experimental, off)` |
 | 7 | One identity model: `ultraollama devices list/revoke/link/unlink/audit`; every paired thing has roles `client`, `helper` or both; one revoke ends every role; helper events go into the one audit log, metadata only. | `feat(devices): one identity model - clients and helpers in one list` |
 
-**Not started: items 6 (helpers outside the LAN) and 8 (lend and borrow).**
-The guide marks both ASK; they wait for the owner's decision.
+| 8 | Lend and borrow (opt-in, `limits.lend_bonus`): a device linked to its own PC's helper gets a capped share of the tokens that helper generated for others today on top of its daily quota. In-memory ledger, counts only. | `feat(quota): lend and borrow - lending compute earns a bigger daily quota` |
+
+Items 6 and 8 are marked ASK in the guide; the owner approved both.
 
 ### Security notes
 
@@ -278,9 +280,34 @@ The guide marks both ASK; they wait for the owner's decision.
 
 ### Test counts
 
-| | Phase 2 | Phase 3 (so far) |
+| | Phase 2 | Phase 3 |
 |---|---|---|
-| Total | 1219 passed, 6 skipped | 1399 passed, 6 skipped |
+| Total | 1219 passed, 6 skipped | 1431 passed, 6 skipped |
 
 Ruff is clean. `tests/test_imports.py` now checks that every relative import
 in the package resolves.
+
+## Phase 4: docs
+
+- **One `README.md`** that leads with the combined story and keeps both
+  projects' benchmark numbers, the "what it can and can't do" table, the
+  security sections and both troubleshooting tables (merged, with the new
+  messages). It has an **upgrade section** for OllamaGate and OllamaPower
+  users: which commands changed, the config migration, what behaves
+  differently (bans, the admin channel, the read timeout) and the service
+  reinstall. `tests/test_readme.py` checks that every `ultraollama ...`
+  command it names exists, and every link resolves.
+- **One `SECURITY.md`**: the threat model now has three doors (the gate, the
+  hub's front door, the control plane and relays) and covers remote access to
+  the pool, helper pairing and revocation, remote helpers, the one ban list
+  and audit log, and lend and borrow. Every protection and known limitation
+  from both old files is kept.
+- **`docs/MERGE_NOTES.md`** now describes what was done; OllamaPower's
+  pre-merge notes are kept below it.
+- The docs moved into `docs/` with their history in Phase 1 (BENCHMARKS,
+  FIELD_TEST, DESIGN_V2, DCP_REUSE, STYLE_NOTES). Both projects' last READMEs
+  and security notes stay in `docs/ollamagate/` and `docs/ollamapower/`, marked
+  as kept for reference.
+- The start scripts run `ultraollama serve` and `ultraollama agent`.
+- **Version:** the owner wants no release and no tag, so the version stays
+  `0.1.0` and nothing is tagged. The owner will make this branch `main`.

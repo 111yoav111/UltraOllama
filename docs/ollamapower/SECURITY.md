@@ -1,5 +1,8 @@
 # Security
 
+> [!NOTE]
+> OllamaPower's security notes as they were when the project became UltraOllama, kept for reference. The current notes: [SECURITY.md](../../SECURITY.md). Commands are now `ultraollama gate ...` / `ultraollama power ...`; the old names still work.
+
 OllamaPower lets other machines on your network take part in running your
 models, so it is built to fail closed. This file describes the threat model and
 what is (and isn't) protected. It is updated after every build phase; this is

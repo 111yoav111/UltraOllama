@@ -1,5 +1,8 @@
 # Security
 
+> [!NOTE]
+> OllamaGate's security notes as they were when the project became UltraOllama, kept for reference. The current notes: [SECURITY.md](../../SECURITY.md). Commands are now `ultraollama gate ...` / `ultraollama power ...`; the old names still work.
+
 OllamaGate puts a local Ollama server on the internet, so it is built to fail closed.
 This file describes the threat model and what is (and isn't) protected.
 
