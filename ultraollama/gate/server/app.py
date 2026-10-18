@@ -319,7 +319,20 @@ def create_app(
         )
 
     register_pairing_routes(app, config, state, fingerprint, client_ip, record_failure, client_ca)
-    register_app_routes(app, state, unauthorized, client_ip)
+
+    async def pool_view(device: Any) -> dict[str, Any] | None:
+        if not in_process:
+            return None
+        http: httpx.AsyncClient = app.state.http
+        try:
+            r = await http.get(
+                "/ultraollama/pool", extensions=device_extensions(device_policy(device, device.limits)), timeout=30
+            )
+            return r.json() if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            return None
+
+    register_app_routes(app, state, unauthorized, client_ip, pool_view)
 
     gate = PriorityGate(config.gate.max_upstream_concurrency)
     app.state.priority_gate = gate

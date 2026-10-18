@@ -4,13 +4,14 @@ Everything under /app requires a valid session cookie (set when a browser
 pairs); anyone else gets the same generic 401 as the API. The page itself is
 static (no external resources, strict CSP) and talks to the normal /api
 endpoints with the cookie plus a CSRF header, so the device's limits,
-quotas and audit trail all apply unchanged.
+quotas and audit trail all apply unchanged. ``/app/pool`` shows which models
+the pool can run for the device (read-only; with the hub in this process).
 """
 
 from __future__ import annotations
 
 from importlib import resources
-from typing import Callable
+from typing import Any, Awaitable, Callable
 
 from fastapi import FastAPI, Request
 from starlette.responses import JSONResponse, Response
@@ -53,6 +54,7 @@ def register_app_routes(
     state: State,
     unauthorized: Callable[[], Response],
     client_ip: Callable[[Request], str | None],
+    pool_view: Callable[[Any], Awaitable[dict[str, Any] | None]] | None = None,
 ) -> None:
     assets = {
         path: (resources.files("ultraollama.gate.web").joinpath(name).read_bytes(), ctype)
@@ -92,6 +94,20 @@ def register_app_routes(
             state.audit("device_new_ip", ip=ip, device_id=device.id)
         token = request.cookies[auth.SESSION_COOKIE]
         return JSONResponse({"name": device.name, "csrf": auth.csrf_token(state.csrf_key, token)})
+
+    @app.get("/app/pool", include_in_schema=False)
+    async def pool(request: Request) -> Response:
+        """Which models the pool can run for this device, and how fast (read-only, the hub's estimate).
+
+        Only with the hub in this process (``ultraollama serve``); the gate alone has no pool to show.
+        """
+        device = session_device(request)
+        if state.lockdown or device is None:
+            return unauthorized()
+        view = await pool_view(device) if pool_view is not None else None
+        if view is None:
+            return JSONResponse({"available": False})
+        return JSONResponse({"available": True, **view})
 
     @app.post("/app/logout", include_in_schema=False)
     async def logout(request: Request) -> Response:

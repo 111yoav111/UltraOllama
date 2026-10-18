@@ -130,6 +130,40 @@
   $("stop").addEventListener("click", () => controller && controller.abort());
   $("new").addEventListener("click", () => { if (!controller) { history = []; $("log").textContent = ""; } });
   $("model").addEventListener("change", () => { try { localStorage.setItem("og-model", $("model").value); } catch (e) { /* ignore */ } });
+  function size(bytes) {
+    return bytes ? (bytes / 1e9).toFixed(1) + " GB" : "";
+  }
+
+  async function showPool() {
+    const view = $("pool-view");
+    if (!view.hidden) { view.hidden = true; return; }
+    const res = await api("/app/pool");
+    if (!res.ok) return status(await explain(res));
+    const data = await res.json();
+    const rows = $("pool-rows");
+    rows.textContent = "";
+    if (!data.available) {
+      $("pool-summary").textContent = "The pool view needs the hub and the gate in one process (ultraollama serve).";
+    } else {
+      const helpers = data.helpers_lending;
+      $("pool-summary").textContent = helpers
+        ? helpers + (helpers === 1 ? " helper PC lends " : " helper PCs lend ") + size(data.pooled_bytes) + " right now."
+        : "No helper PC is lending right now.";
+      for (const m of data.models) {
+        const tr = document.createElement("tr");
+        const speed = m.tokens_per_second ? (m.measured ? "" : "~") + m.tokens_per_second + " tok/s" : "-";
+        for (const text of [m.model, m.runs, speed, size(m.size)]) {
+          const td = document.createElement("td");
+          td.textContent = text; // never innerHTML: names come from the server's models
+          tr.appendChild(td);
+        }
+        rows.appendChild(tr);
+      }
+    }
+    view.hidden = false;
+  }
+
+  $("pool").addEventListener("click", () => showPool().catch(() => status("Can't reach the server.")));
   $("logout").addEventListener("click", async () => {
     try { await api("/app/logout", { method: "POST" }); } catch (e) { return status("Can't reach the server to sign out."); }
     location.replace("/app");

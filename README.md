@@ -66,6 +66,23 @@ phone --HTTPS + device token--> gate (:8443) --in-process--> hub front door --> 
   listener unless you ask for one. `ultraollama config migrate` turns it on
   for a migrated OllamaGate setup.
 
+## What the pool can run, in the browser
+
+The browser chat at `/app` (what a paired browser opens) has a **Pool**
+button. It lists the installed models this device may use, how the pool
+runs each one (on the hub, on the hub partly from RAM, or pooled across the
+helpers), the speed (measured if a benchmark exists, else the planner's
+estimate, marked `~`) and the size. It also shows how many helper PCs lend
+right now.
+
+- It is read-only: nothing is started, no helper is asked anything. It is
+  `ultraollama power models suggest`, cut down to one device.
+- A device never learns about the helpers themselves: no names, addresses
+  or GPUs, only how many lend and how much memory they offer together.
+- It needs the hub and the gate in one process (`ultraollama serve`); the
+  gate alone says so. The hub answers it only for the gate, in-process; the
+  front door returns 404 to anyone else.
+
 ## Who may use which models
 
 Every paired device has limits (`ultraollama gate devices limits <device>`,

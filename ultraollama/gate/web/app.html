@@ -13,8 +13,13 @@
 <header>
   <select id="model" aria-label="Model"></select>
   <button type="button" id="new" title="New chat">New</button>
+  <button type="button" id="pool" title="Models the pool can run, and how fast">Pool</button>
   <button type="button" id="logout" title="Sign this browser out">Sign out</button>
 </header>
+<section id="pool-view" hidden>
+  <p id="pool-summary"></p>
+  <table><thead><tr><th>Model</th><th>Runs</th><th>Speed</th><th>Size</th></tr></thead><tbody id="pool-rows"></tbody></table>
+</section>
 <main id="log" aria-live="polite"></main>
 <p id="status" role="status" hidden></p>
 <form id="composer" autocomplete="off">

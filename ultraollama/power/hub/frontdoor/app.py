@@ -190,6 +190,59 @@ def filter_for_device(raw: bytes, path: str, usable: Callable[[str], bool]) -> b
     return json.dumps(data).encode()
 
 
+POOL_PATH = "/ultraollama/pool"
+# Working out the pool reads every model's GGUF header (cached) and plans splits: not on every page load.
+POOL_CACHE_SECONDS = 15.0
+
+
+def _tps(value: Any) -> float | None:
+    return round(float(value), 1) if isinstance(value, (int, float)) and value > 0 else None
+
+
+def device_pool_view(data: dict[str, Any], device: dict[str, Any], kind: Callable[[str], str]) -> dict[str, Any]:
+    """``models suggest`` as a device may see it: only models it may use, and nothing about the helpers
+    themselves (names, addresses, GPUs are the owner's business), just how many lend and how much."""
+    models = []
+    for row in data.get("installed", []):
+        name = row.get("model", "")
+        if not isinstance(name, str):
+            continue
+        how = kind(name)
+        if not device_may(device, name, how):
+            # Without split rights, Ollama still serves a model that fits this PC (see forward()).
+            if not (how == "split" and device_may(device, name, "hub") and row.get("fits_hub")):
+                continue
+            how = "hub"
+        alone = _tps(row.get("measured_alone_tps")) or _tps(row.get("alone_tps"))
+        pooled = _tps(row.get("measured_pooled_tps")) or _tps(row.get("pooled_tps"))
+        if row.get("fits_hub_gpu"):
+            runs, speed = "on the hub", alone
+        elif how == "hub":
+            runs, speed = ("on the hub" if row.get("fits_hub") is not False else "on the hub, slowly"), alone
+        elif pooled is not None:
+            runs, speed = "pooled across the helpers", pooled
+        elif row.get("fits_hub"):
+            runs, speed = "on the hub, partly from RAM", alone
+        else:
+            runs, speed = "not right now (the pool is too small)", None
+        models.append(
+            {
+                "model": name,
+                "size": row.get("size") if isinstance(row.get("size"), int) else None,
+                "type": row.get("type", ""),
+                "runs": runs,
+                "tokens_per_second": speed,
+                "measured": bool(row.get("measured_pooled_tps") or row.get("measured_alone_tps")),
+            }
+        )
+    pool = data.get("pool", [])
+    return {
+        "helpers_lending": len(pool),
+        "pooled_bytes": sum(int(p.get("bytes") or 0) for p in pool),
+        "models": models,
+    }
+
+
 def annotate_ps(raw: bytes, extra: list[dict[str, Any]] | None = None) -> bytes:
     """Add an ``ollamapower`` field to each model of an ``/api/ps`` answer, plus ``extra`` models."""
     try:
@@ -715,6 +768,20 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
             # Any other exit (e.g. cancellation) must not leave the stream registered or the slot held.
             if not handed_off and stream.id in hub.streams:
                 finish("error", 500)
+
+    pool_cache: dict[str, Any] = {"at": 0.0, "data": None}
+
+    @app.get(POOL_PATH, include_in_schema=False)
+    async def pool(request: Request) -> Response:
+        """What the pool can run, for a paired device's /app (in-process from the gate only)."""
+        device = request.scope.get(DEVICE_SCOPE_KEY)
+        if device is None:
+            return error(POOL_PATH, 404, "not found")  # not for this machine's clients or anyone else
+        from ..suggest import suggest
+
+        if pool_cache["data"] is None or time.monotonic() - pool_cache["at"] > POOL_CACHE_SECONDS:
+            pool_cache["data"], pool_cache["at"] = await suggest(hub), time.monotonic()
+        return JSONResponse(device_pool_view(pool_cache["data"], device, hub.plans.kind))
 
     for prefix in ("/api/{rest:path}", "/v1/{rest:path}"):
         app.add_api_route(prefix, forward, methods=PROXY_METHODS, include_in_schema=False)
