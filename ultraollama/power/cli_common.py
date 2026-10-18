@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import datetime as dt
 import json
 import logging
 import os
@@ -17,6 +16,8 @@ from typing import Any
 
 import typer
 
+from ..common.fmt import duration as duration
+from ..common.fmt import ts as ts
 from .config import Config, ConfigError, load_config
 
 ConfigOption = typer.Option(None, "--config", "-c", help="Path to config.toml", exists=True, dir_okay=False)
@@ -106,19 +107,6 @@ def call(config_dir: Path, cmd: str, *, name: str = "run", timeout: float = 10.0
         message = str(exc).replace("the OllamaPower hub", f"the OllamaPower {what}")
         typer.secho(f"Error: {message}", fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from None
-
-
-def ts(value: float | None) -> str:
-    if value is None:
-        return "-"
-    return dt.datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M:%S")
-
-
-def duration(secs: float) -> str:
-    secs = int(secs)
-    h, rem = divmod(secs, 3600)
-    m, s = divmod(rem, 60)
-    return f"{h}h {m:02d}m" if h else f"{m}m {s:02d}s"
 
 
 def gb(n: float | None) -> str:

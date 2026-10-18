@@ -10,16 +10,15 @@ from __future__ import annotations
 
 import ipaddress
 import os
-import socket
 import stat
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from urllib.parse import urlsplit
 
 import httpx
 
+from ..common.doctor import Finding, local_ip_addresses, reachable_on
 from .config import Config, is_loopback_host
 from .core.auth import TOKEN_ENV
 from .files import load_token, token_fix, token_problem
@@ -27,53 +26,9 @@ from .files import load_token, token_fix, token_problem
 PROBE_TIMEOUT = 2.0
 
 
-@dataclass
-class Finding:
-    level: str  # ok | warn | error
-    title: str
-    fix: str = ""
-
-
-# ----- probing -------------------------------------------------------------------------
-
-
-def local_ip_addresses() -> list[str]:
-    """Best-effort list of this machine's non-loopback IP addresses."""
-    addrs: set[str] = set()
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None):
-            addrs.add(str(info[4][0]))
-    except OSError:
-        pass
-    # The UDP "connect" trick reveals the primary outbound address; no packet is sent.
-    for family, target in ((socket.AF_INET, "192.0.2.1"), (socket.AF_INET6, "2001:db8::1")):
-        try:
-            with socket.socket(family, socket.SOCK_DGRAM) as s:
-                s.connect((target, 9))
-                addrs.add(s.getsockname()[0])
-        except OSError:
-            pass
-    result = []
-    for a in addrs:
-        try:
-            ip = ipaddress.ip_address(a.split("%")[0])
-        except ValueError:
-            continue
-        if not ip.is_loopback and not ip.is_unspecified and not ip.is_link_local:
-            result.append(str(ip))
-    return sorted(result)
-
-
 def reachable_on_lan(port: int, timeout: float = 0.5) -> list[str]:
     """The non-loopback addresses on which something accepts connections on ``port``."""
-    exposed = []
-    for addr in local_ip_addresses():
-        try:
-            with socket.create_connection((addr, port), timeout=timeout):
-                exposed.append(addr)
-        except OSError:
-            continue
-    return exposed
+    return reachable_on(local_ip_addresses(), port, timeout)
 
 
 def who_answers(base_url: str) -> str:

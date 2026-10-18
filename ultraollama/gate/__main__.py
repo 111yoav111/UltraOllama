@@ -674,18 +674,11 @@ def audit(
 @cli.command()
 def doctor(config_path: Path | None = ConfigOption) -> None:
     """Check for insecure setups (Ollama exposure, file permissions, TLS)."""
+    from ..common.doctor import report
     from . import doctor as doc
 
     config = _load(config_path)
-    colors = {"ok": typer.colors.GREEN, "warn": typer.colors.YELLOW, "error": typer.colors.RED}
-    worst = "ok"
-    for f in doc.run_all(config, config_path):
-        typer.secho(f"[{f.level.upper():5}] {f.title}", fg=colors[f.level])
-        if f.fix:
-            typer.echo(f"        fix: {f.fix}")
-        if f.level == "error" or (f.level == "warn" and worst == "ok"):
-            worst = f.level
-    raise typer.Exit(1 if worst == "error" else 0)
+    raise typer.Exit(report(doc.run_all(config, config_path)))
 
 
 def main() -> None:

@@ -1128,18 +1128,11 @@ def llamacpp_status(
 @cli.command()
 def doctor(config_path: Path | None = ConfigOption) -> None:
     """Check the setup (Ollama's port move, exposure, token, keys, file permissions, llama.cpp)."""
+    from ..common.doctor import report
     from . import doctor as doc
 
     config = load(config_path)
-    colors = {"ok": typer.colors.GREEN, "warn": typer.colors.YELLOW, "error": typer.colors.RED}
-    worst = "ok"
-    for f in doc.run_all(config):
-        typer.secho(f"[{f.level.upper():5}] {safe(f.title)}", fg=colors[f.level])
-        for i, line in enumerate(f.fix.splitlines()):
-            typer.echo(f"        {'fix: ' if i == 0 else '     '}{line}")
-        if f.level == "error" or (f.level == "warn" and worst == "ok"):
-            worst = f.level
-    raise typer.Exit(1 if worst == "error" else 0)
+    raise typer.Exit(report(doc.run_all(config)))
 
 
 # ----- logs ----------------------------------------------------------------------------
