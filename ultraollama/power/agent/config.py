@@ -100,7 +100,7 @@ class AgentConfig:
     lending: LendingRules = field(default_factory=LendingRules)
     llamacpp: AgentLlamaCpp = field(default_factory=AgentLlamaCpp)
     config_dir: Path = field(default_factory=default_config_dir)
-    # (section, key) pairs taken from OLLAMAPOWER_<SECTION>__<KEY>: saving keeps the file's own value for them.
+    # (section, key) pairs taken from ULTRAOLLAMA_<SECTION>__<KEY>: saving keeps the file's own value for them.
     env_overrides: list[tuple[str, str]] = field(default_factory=list, compare=False, repr=False)
 
     @property
@@ -157,7 +157,7 @@ def _read_toml(path: Path) -> dict[str, Any] | None:
 def load_agent_config(
     config_dir: Path | None = None, path: Path | None = None, env: Mapping[str, str] | None = None
 ) -> AgentConfig:
-    """Load agent.toml, then apply ``OLLAMAPOWER_<SECTION>__<KEY>`` env overrides, then validate."""
+    """Load agent.toml, then apply ``ULTRAOLLAMA_<SECTION>__<KEY>`` env overrides (old names too), then validate."""
     from ..config import SECTIONS as HUB_SECTIONS
     from ..config import Config
 

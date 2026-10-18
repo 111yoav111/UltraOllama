@@ -111,7 +111,7 @@ def init(
     if target.exists():
         typer.echo("  config.toml: kept")
     else:
-        example = resources.files("ultraollama.power").joinpath("config.example.toml").read_bytes()
+        example = resources.files("ultraollama").joinpath("config.example.toml").read_bytes()
         write_private(target, example)
         typer.echo("  config.toml: created from the example")
 
@@ -216,9 +216,9 @@ def _wait_for(check: Callable[[], bool], seconds: float) -> bool:
 
 
 def _warn_env_token(env_path: Path) -> None:
-    """``OLLAMAPOWER_TOKEN`` in the environment overrides .env: say so, loudly if it is too weak to use."""
+    """The token in the environment overrides .env: say so, loudly if it is too weak to use."""
     from .core.auth import TOKEN_ENV
-    from .files import read_env_file, token_and_source, token_problem
+    from .files import file_token, token_and_source, token_problem
 
     from_env, source = token_and_source(env_path)
     if source != "environment":
@@ -232,7 +232,7 @@ def _warn_env_token(env_path: Path) -> None:
             err=True,
         )
         return
-    if from_env != read_env_file(env_path).get(TOKEN_ENV):
+    if from_env != file_token(env_path):
         typer.secho(
             f"  Note: {TOKEN_ENV} is set in the environment and overrides the token in {env_path.name}.",
             fg=typer.colors.YELLOW,

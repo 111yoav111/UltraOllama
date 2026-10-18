@@ -32,8 +32,11 @@ class ServicePlan:
 
 
 def _config_dir_env() -> str | None:
-    """OLLAMAGATE_CONFIG_DIR as an absolute path, so the service uses the same directory as this CLI."""
-    value = os.environ.get("OLLAMAGATE_CONFIG_DIR")
+    """The config dir set in the environment, absolute, so the service uses the same directory as this CLI.
+
+    Written to the service as ULTRAOLLAMA_CONFIG_DIR; OllamaGate's OLLAMAGATE_CONFIG_DIR is still read.
+    """
+    value = os.environ.get("ULTRAOLLAMA_CONFIG_DIR") or os.environ.get("OLLAMAGATE_CONFIG_DIR")
     return str(Path(value).resolve()) if value else None
 
 
@@ -97,7 +100,7 @@ def plan(
     if check_paths:
         _check_printable([*cmd, config_dir or ""])
     if config_dir and platform != "win32":
-        cmd = ["/usr/bin/env", f"OLLAMAGATE_CONFIG_DIR={config_dir}", *cmd]
+        cmd = ["/usr/bin/env", f"ULTRAOLLAMA_CONFIG_DIR={config_dir}", *cmd]
     if platform.startswith("linux"):
         unit = f"""[Unit]
 Description=OllamaGate - secure pairing proxy for Ollama
@@ -167,7 +170,7 @@ WantedBy=default.target
         appdata = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
         path = appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "OllamaGate.cmd"
         _check_printable(win_cmd)
-        env_line = f'set "OLLAMAGATE_CONFIG_DIR={config_dir.replace("%", "%%")}"\r\n' if config_dir else ""
+        env_line = f'set "ULTRAOLLAMA_CONFIG_DIR={config_dir.replace("%", "%%")}"\r\n' if config_dir else ""
         command = " ".join(_cmd_quote(a) for a in win_cmd)
         script = "@echo off\r\n" + env_line + 'start "OllamaGate" /min ' + command + "\r\n"
         return ServicePlan(

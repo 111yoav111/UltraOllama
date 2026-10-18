@@ -215,12 +215,12 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         timeout = httpx.Timeout(
             connect=config.ollama.connect_timeout,
-            read=config.ollama.read_timeout,
+            read=config.ollama.read_timeout or None,  # 0 = no limit (a model load can take minutes)
             write=60.0,
             pool=30.0,
         )
         client = httpx.AsyncClient(
-            base_url=config.ollama.url,
+            base_url=config.gate_upstream,
             timeout=timeout,
             transport=upstream_transport,
             limits=httpx.Limits(max_connections=64, max_keepalive_connections=16),
@@ -300,14 +300,14 @@ def create_app(
                 "token_prefix": d.token_prefix,
                 "token_expires_at": d.token_expires_at,
                 "allow_model_management": d.allow_model_management,
-                "limits": {**asdict(d.limits), "max_body_bytes": config.server.max_body_bytes},
+                "limits": {**asdict(d.limits), "max_body_bytes": config.gate.max_body_bytes},
             }
         )
 
     register_pairing_routes(app, config, state, fingerprint, client_ip, record_failure, client_ca)
     register_app_routes(app, state, unauthorized, client_ip)
 
-    gate = PriorityGate(config.server.max_upstream_concurrency)
+    gate = PriorityGate(config.gate.max_upstream_concurrency)
     app.state.priority_gate = gate
 
     def remaining_tokens(device_id: str, limits: Any) -> int | None:
@@ -444,8 +444,8 @@ def create_app(
             #    a slow upload aborts it too; the whole body must arrive in time.
             try:
                 body = await asyncio.wait_for(
-                    race_kill(read_body_limited(request, config.server.max_body_bytes), stream),
-                    config.server.body_timeout,
+                    race_kill(read_body_limited(request, config.gate.max_body_bytes), stream),
+                    config.gate.body_timeout,
                 )
             except BodyTooLarge:
                 finish("rejected", 413, 0)
@@ -490,7 +490,7 @@ def create_app(
                 if generates:
                     await asyncio.wait_for(
                         race_kill(gate.acquire(limits.priority, ticket), stream, request.receive),
-                        config.server.queue_timeout,
+                        config.gate.queue_timeout,
                     )
             except TimeoutError:
                 state.audit_noisy("limit_queue", ip=ip, device_id=device.id)

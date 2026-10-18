@@ -120,7 +120,7 @@ def test_management_allowed_when_granted(gate, client):
 
 
 def test_body_size_limit(gate_factory, client):
-    gate = gate_factory(**{"server__max_body_bytes": 1024})
+    gate = gate_factory(**{"gate__max_body_bytes": 1024})
     r = client.post(gate.url + "/api/chat", headers=bearer(gate.token), content=b"x" * 2048)
     assert r.status_code == 413
 

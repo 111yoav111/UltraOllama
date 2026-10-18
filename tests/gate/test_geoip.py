@@ -38,18 +38,18 @@ def test_lookup_and_rules():
 def test_config_validation(tmp_path):
     cfg = load_config(
         env={
-            "OLLAMAGATE_CONFIG_DIR": str(tmp_path),
+            "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path),
             "OLLAMAGATE_GEOIP__DATABASE": "x.mmdb",
             "OLLAMAGATE_GEOIP__ALLOW_COUNTRIES": "de, at",
         }
     )
     assert cfg.geoip.allow_countries == ["DE", "AT"]
     with pytest.raises(ConfigError):
-        load_config(env={"OLLAMAGATE_CONFIG_DIR": str(tmp_path), "OLLAMAGATE_GEOIP__DENY_COUNTRIES": "US"})
+        load_config(env={"ULTRAOLLAMA_CONFIG_DIR": str(tmp_path), "OLLAMAGATE_GEOIP__DENY_COUNTRIES": "US"})
     with pytest.raises(ConfigError):
         load_config(
             env={
-                "OLLAMAGATE_CONFIG_DIR": str(tmp_path),
+                "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path),
                 "OLLAMAGATE_GEOIP__DATABASE": "x",
                 "OLLAMAGATE_GEOIP__DENY_COUNTRIES": "USA",
             }

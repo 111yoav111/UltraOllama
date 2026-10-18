@@ -22,7 +22,7 @@ from .test_proxy_stream import bearer
 def admin_gate(gate, tmp_path, monkeypatch):
     admin = Admin(gate.state, gate.app.state.config, "ab" * 32)
     control = gate.run(ipc.start_control_server(tmp_path, admin.dispatch))
-    monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
     yield gate, tmp_path
     gate.run(control.close())
 
@@ -66,7 +66,7 @@ def test_unknown_command_and_bad_args(admin_gate):
 
 
 def test_not_running(tmp_path, monkeypatch):
-    monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
     r = run_cli("devices", "list")
     assert r.exit_code == 3 and "not running" in r.output
 

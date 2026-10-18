@@ -1,4 +1,4 @@
-"""The shared control-plane token (DCP's ``DCP_TOKEN``, now ``OLLAMAPOWER_TOKEN``).
+"""The shared control-plane token (DCP's ``DCP_TOKEN``, OllamaPower's ``OLLAMAPOWER_TOKEN``, now ``ULTRAOLLAMA_TOKEN``).
 
 Every agent proves it belongs to this cluster by sending the token inside the
 encrypted session. Tokens are 256-bit random values from ``secrets`` and are
@@ -10,7 +10,9 @@ from __future__ import annotations
 import hmac
 import secrets
 
-TOKEN_ENV = "OLLAMAPOWER_TOKEN"
+TOKEN_ENV = "ULTRAOLLAMA_TOKEN"
+# Still read (environment and .env) so helpers and hubs set up before UltraOllama keep working.
+LEGACY_TOKEN_ENV = "OLLAMAPOWER_TOKEN"
 TOKEN_PREFIX = "op_"
 TOKEN_BYTES = 32  # 256 bits
 # Hand-made tokens shorter than this are refused: they are guessable.

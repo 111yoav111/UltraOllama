@@ -13,7 +13,7 @@ def write(tmp_path, text: str):
 
 def test_defaults_are_secure(tmp_path):
     cfg = load_config(env={"OLLAMAGATE_CONFIG_DIR": str(tmp_path)})
-    assert cfg.server.host == "127.0.0.1"
+    assert cfg.gate.host == "127.0.0.1"
     assert cfg.tls.mode == "self-signed"
     assert cfg.limits.allow_model_management is False
     assert cfg.logging.log_content is False
@@ -23,7 +23,7 @@ def test_defaults_are_secure(tmp_path):
 def test_toml_and_env_override(tmp_path):
     p = write(tmp_path, '[server]\nport = 9000\n[network]\ntrusted_proxies = ["10.0.0.0/8"]\n')
     cfg = load_config(p, env={"OLLAMAGATE_SERVER__PORT": "9100", "OLLAMAGATE_LIMITS__ALLOWED_MODELS": "a, b"})
-    assert cfg.server.port == 9100
+    assert cfg.gate.port == 9100
     assert cfg.network.trusted_proxies == ["10.0.0.0/8"]
     assert cfg.limits.allowed_models == ["a", "b"]
 

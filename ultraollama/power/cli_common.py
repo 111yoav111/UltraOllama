@@ -16,6 +16,7 @@ from typing import Any
 
 import typer
 
+from ..common.cli import show_notes
 from ..common.fmt import duration as duration
 from ..common.fmt import ts as ts
 from .config import Config, ConfigError, load_config
@@ -82,13 +83,15 @@ def stop_like_ctrl_c() -> Iterator[None]:
 
 
 def load(config_path: Path | None, config_dir: Path | None = None) -> Config:
-    """The hub config; ``config_dir`` stands in for ``OLLAMAPOWER_CONFIG_DIR`` (its config.toml, .env, ...)."""
-    env = None if config_dir is None else {**os.environ, "OLLAMAPOWER_CONFIG_DIR": str(config_dir)}
+    """The hub config; ``config_dir`` stands in for ``ULTRAOLLAMA_CONFIG_DIR`` (its config.toml, .env, ...)."""
+    env = None if config_dir is None else {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(config_dir)}
     try:
-        return load_config(config_path, env=env)
+        config = load_config(config_path, env=env)
     except ConfigError as exc:
         typer.secho(f"Config error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from None
+    show_notes(config)
+    return config
 
 
 def call(config_dir: Path, cmd: str, *, name: str = "run", timeout: float = 10.0, **args: Any) -> Any:

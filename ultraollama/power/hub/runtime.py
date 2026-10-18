@@ -114,7 +114,7 @@ class Hub:
         from ..core.encrypt_layer import public_key_fingerprint
 
         self.fingerprint = public_key_fingerprint(key.public_key())
-        self.control = ControlServer(self.config.control, self.registry, key, token, self.event)
+        self.control = ControlServer(self.config.control, self.registry, key, token, self.event, self.config.bans)
         self.control.on_rpc = self.split.on_rpc
         self.control.on_node_state = self.split.on_node_state
         await self.control.start(sock)

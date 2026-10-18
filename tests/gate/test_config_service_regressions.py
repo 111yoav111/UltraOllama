@@ -40,7 +40,7 @@ def test_bad_config_values_are_config_errors(tmp_path, toml):
 def test_whole_float_is_accepted_for_int(tmp_path):
     p = tmp_path / "c.toml"
     p.write_text("[server]\nport = 9443.0\n")
-    assert load_config(p, env={}).server.port == 9443
+    assert load_config(p, env={}).gate.port == 9443
 
 
 def test_unreadable_config_is_a_config_error(tmp_path):
@@ -123,7 +123,7 @@ def test_windows_script_quotes_cmd_metacharacters(tmp_path, monkeypatch):
     monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", "/srv/R&D/100%")
     p = service.plan(Path("/srv/R&D/50%.toml"), platform="win32", home=tmp_path)
     assert '"/srv/R&D/50%%.toml"' in p.content
-    assert 'set "OLLAMAGATE_CONFIG_DIR=/srv/R&D/100%%"' in p.content
+    assert 'set "ULTRAOLLAMA_CONFIG_DIR=/srv/R&D/100%%"' in p.content
     assert "serve --no-tui" in p.content
 
 

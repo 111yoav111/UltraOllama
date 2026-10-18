@@ -1,0 +1,174 @@
+# UltraOllama configuration: one file for the hub, the helpers' control plane and the gate.
+# Every key is optional; these are the defaults. Unknown keys are an error.
+# Put it in your config dir as config.toml (Linux: ~/.config/ultraollama, or
+# $XDG_CONFIG_HOME/ultraollama; macOS: ~/Library/Application Support/ultraollama;
+# Windows: %APPDATA%\ultraollama) and keep it owner-readable only (chmod 600).
+# Any value can also be set with an env var: ULTRAOLLAMA_<SECTION>__<KEY>,
+# e.g. ULTRAOLLAMA_HUB__MAX_CONCURRENCY=2 or ULTRAOLLAMA_GATE__PORT=9443.
+# Secrets never go here: the cluster token lives in .env (see `ollamapower init`).
+# Files from OllamaGate or OllamaPower still load; `ultraollama config migrate` converts them.
+
+[ollama]
+# Where the real Ollama listens after the port move (`ollamapower doctor` shows how).
+# Must be a loopback address.
+url = "http://127.0.0.1:11435"
+connect_timeout = 5.0
+# Max seconds to wait for Ollama's next bytes; 0 = no limit (default). A big pull or a
+# long "stream": false answer sends nothing for minutes; a client that hangs up still
+# stops its request at once.
+read_timeout = 0.0
+
+[hub]
+# The front door. 127.0.0.1:11434 is Ollama's usual address, so clients need no change.
+# Anything but loopback is refused unless you pass --i-know-what-im-doing
+# (remote access is the gate's job: [gate] below).
+host = "127.0.0.1"
+port = 11434
+# Inference requests sent to Ollama at once; the rest wait in the priority queue
+# (X-OllamaPower-Priority: critical | high | normal | low). Match OLLAMA_NUM_PARALLEL.
+max_concurrency = 4
+# Requests allowed to wait; more get "503 busy" at once.
+max_queue = 256
+# Seconds a request may wait for a slot.
+queue_timeout = 300.0
+# Largest inference request body (images make chat requests big).
+max_body_bytes = 104857600
+max_connections = 512
+
+[control]
+# The control plane helpers connect to. It listens on all interfaces so LAN
+# helpers can reach it, but drops connections from outside allowed_networks
+# before the handshake, and every helper needs the cluster token from .env.
+enabled = true
+host = "0.0.0.0"
+port = 9000
+allowed_networks = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7", "fe80::/10"]
+# A helper silent this long (it beats every 2 s) counts as gone.
+heartbeat_timeout = 10.0
+# Seconds a new connection gets to finish the handshake and send its token.
+handshake_timeout = 10.0
+max_nodes = 32
+# Unfinished handshakes one IP may hold open at once; more count as failures.
+max_pending_per_ip = 4
+
+[llamacpp]
+# The llama.cpp build used for split mode (pinned and SHA-256 checked).
+# auto = Metal on Apple Silicon, Vulkan if there is a GPU, CPU otherwise.
+# cuda12 / cuda13 are usually faster on NVIDIA but a 580-770 MB download;
+# rocm needs AMD's ROCm runtime on Linux.
+backend = "auto"
+# Your own build instead of the download (it must be the pinned build).
+path = ""
+
+[split]
+# Split mode runs one model across the hub's GPU and helpers' GPUs.
+# Seconds an idle split model stays loaded before the GPU goes back to Ollama.
+keep_alive = 300.0
+# Context size when a plan doesn't set one.
+default_ctx = 4096
+# Seconds allowed for loading (the first load copies weights to the helpers:
+# 13 GB over ~90 Mbit/s Wi-Fi took 16 minutes; later loads come from their disk cache).
+load_timeout = 3600.0
+# No new token for this long counts as a failure.
+stall_timeout = 120.0
+
+[planner]
+# When the hub uses split mode by itself. Golden rule: never slower than plain Ollama.
+# Split mode is chosen only if it generates this much faster than Ollama (0.10 = 10 %).
+min_gain = 0.10
+# Added to weights + KV cache when estimating whether a model fits the hub's VRAM.
+memory_margin = 0.10
+# Benchmark models that would benefit while the hub is idle (it unloads Ollama's
+# models; abandoned as soon as a request arrives). Off: only `models benchmark`.
+auto_benchmark = true
+idle_seconds = 300.0
+# After a split failure Ollama serves the model at least this long (seconds),
+# doubling with each failure in a row up to an hour.
+retry_after = 120.0
+# The benchmark workload: prompt tokens and generated tokens.
+prompt_tokens = 512
+gen_tokens = 128
+
+[gate]
+# The internet-facing door: paired devices only (OllamaGate's [server]).
+host = "127.0.0.1"           # interface to listen on: "0.0.0.0" or a LAN IP for direct mode
+                             # (tailscale mode picks the Tailscale IP itself)
+port = 8443
+public_url = ""              # https://host[:port] devices use to reach you; used in pairing links/QR
+                             # (empty = derived from host/port, which only works on this machine)
+upstream = ""                # where requests go; empty = the hub's front door (hub.host:hub.port),
+                             # which is Ollama itself when no hub runs. Must be loopback.
+max_body_bytes = 20971520    # 20 MB (vision models need room for images)
+header_timeout = 15.0        # seconds a client gets to send its request headers
+body_timeout = 120.0         # ... and the whole request body
+max_connections = 512        # open connections in total
+max_connections_per_ip = 32  # per client (IPv6: per /64)
+max_upstream_concurrency = 4 # requests sent to Ollama at once; others queue by priority
+                             # (Ollama itself runs them in parallel only with OLLAMA_NUM_PARALLEL > 1)
+queue_timeout = 120.0        # seconds a request may wait in that queue before "503 server busy"
+
+[network]
+mode = "direct"              # direct | tailscale | cloudflare | letsencrypt
+trusted_proxies = []         # CIDRs allowed to set X-Forwarded-For / CF-Connecting-IP
+                             # (cloudflare mode defaults to the local tunnel: 127.0.0.1/32, ::1/128)
+
+[tls]
+mode = "self-signed"         # self-signed | files | off (off = loopback only)
+cert_file = ""               # tls.mode = "files": PEM certificate (chain) and private key
+key_file = ""
+extra_sans = []              # extra hostnames/IPs for the self-signed cert (the machine's
+                             # hostname isn't added by default: it would be visible to anyone)
+client_certs = false         # mTLS: issue each device a client cert at pairing and require it with the token
+
+[pairing]
+ttl_seconds = 300            # how long a pairing window stays open (30-3600)
+max_attempts = 5             # wrong codes before the code is disabled (1-10; QR/link get 10x)
+requests_per_minute_per_ip = 10
+
+# Defaults for every newly paired device (0 = unlimited for token quotas);
+# each device's limits can then be changed in the TUI (L) or the CLI.
+
+[limits]
+tokens_per_day = 0
+tokens_per_month = 0
+requests_per_minute = 60     # 0 = unlimited
+max_concurrent = 2
+max_num_ctx = 8192           # larger requested context sizes are clamped (0 = don't clamp)
+max_num_predict = 4096       # output length cap, also max_tokens on /v1 (0 = don't clamp)
+allowed_models = []          # empty = all installed models
+allow_model_management = false
+priority = "normal"          # low | normal | high
+
+[bans]
+# One policy for the gate (failed logins, pairing attempts) and the control plane
+# (wrong tokens, bad, timed-out or abandoned handshakes; a successful helper
+# login clears its count). The gate never auto-bans loopback; the control plane does.
+failures = 5                 # ... within window_seconds ...
+window_seconds = 600
+ban_seconds = 3600           # ... ban the client for this long, doubling on repeat offences
+max_ban_seconds = 604800
+
+[notify]                     # owner alerts; every channel is off by default
+ntfy_url = ""                # e.g. "https://ntfy.sh/<a-long-random-topic>"
+telegram_bot_token = ""      # keep this file chmod 600 if you use Telegram
+telegram_chat_id = ""
+desktop = false              # notify-send (Linux) / osascript (macOS)
+events = ["pairing", "new_ip", "ban", "lockdown"]
+
+[geoip]                      # offline: a local country database, no lookups leave the machine
+database = ""                # path to a .mmdb, e.g. DB-IP "IP to Country Lite" (free, no account):
+                             #   https://db-ip.com/db/download/ip-to-country-lite
+                             # or MaxMind GeoLite2-Country. Countries then show in the audit log.
+allow_countries = []         # e.g. ["DE", "AT"]: refuse every other country (and unknown addresses)
+deny_countries = []          # e.g. ["XX"]: refuse these countries
+                             # LAN, loopback and Tailscale addresses are never filtered.
+
+[logging]
+level = "info"   # debug | info | warning | error
+# logs/events.jsonl and logs/requests.jsonl rotate at this size; this many old files are kept.
+file_max_bytes = 10485760
+file_backups = 5
+# The gate's audit and request logs are in memory only, cleared on restart.
+audit_size = 5000            # audit log entries kept
+request_log_size = 5000      # request log entries kept
+log_content = false          # reserved: prompts and responses are never logged

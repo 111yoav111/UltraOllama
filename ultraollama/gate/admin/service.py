@@ -27,12 +27,14 @@ RECENT_SECONDS = 90  # an open /app tab pings every 30s, so a closed one drops t
 
 # Settings that are safe to change while running: (section, key) -> type.
 RUNTIME_SETTINGS: dict[str, type] = {
-    "server.public_url": str,
+    "gate.public_url": str,
     "pairing.ttl_seconds": int,
     "pairing.max_attempts": int,
     "limits.max_concurrent": int,
     "limits.allow_model_management": bool,
 }
+# Names from before UltraOllama, still accepted by `settings set`.
+OLD_SETTING_NAMES = {"server.public_url": "gate.public_url"}
 
 
 def _is_int(value: object) -> bool:
@@ -335,7 +337,7 @@ class Admin:
         if is_loopback_host(host):
             warning = (
                 f"Pairing links point at {self.config.base_url}, which other devices can't reach. "
-                "Set server.public_url (and server.host) in config.toml."
+                "Set gate.public_url (and gate.host) in config.toml."
             )
         return {
             "warning": warning,
@@ -393,6 +395,7 @@ class Admin:
 
     def set_setting(self, key: str, value: Any) -> dict[str, Any]:
         """Change a runtime-safe setting until restart (config.toml is not modified)."""
+        key = OLD_SETTING_NAMES.get(key, key) if isinstance(key, str) else key
         if not isinstance(key, str) or key not in RUNTIME_SETTINGS:
             raise AdminError(f"not changeable at runtime; allowed: {', '.join(RUNTIME_SETTINGS)}")
         wanted = RUNTIME_SETTINGS[key]

@@ -65,8 +65,7 @@ def test_settings_cli(admin_gate):  # noqa: F811
     r = CliRunner().invoke(cli, ["settings", "set", "limits.max_concurrent", "0"])
     assert r.exit_code == 1
     assert (
-        CliRunner().invoke(cli, ["settings", "set", "server.public_url", "https://pc.tailnet.ts.net:8443"]).exit_code
-        == 0
+        CliRunner().invoke(cli, ["settings", "set", "gate.public_url", "https://pc.tailnet.ts.net:8443"]).exit_code == 0
     )
     assert gate.app.state.config.base_url == "https://pc.tailnet.ts.net:8443"
 
@@ -156,7 +155,7 @@ def test_public_url_validation():
     from ultraollama.gate.admin.ipc import AdminError
 
     with pytest.raises(AdminError):
-        admin.set_setting("server.public_url", "javascript:alert(1)")
+        admin.set_setting("gate.public_url", "javascript:alert(1)")
 
 
 def test_huge_model_name_is_cheap(gate, client):

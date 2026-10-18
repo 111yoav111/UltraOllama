@@ -130,31 +130,31 @@ def apply_network_mode(config: Config, run: Runner = _run) -> ModeResult:
         tailnet_ip = info.ipv4 or info.ipv6
         if not tailnet_ip:
             raise ConfigError("tailscale reports no IP address for this machine")
-        if is_loopback_host(config.server.host) or config.server.host in ("0.0.0.0", "::", ""):
+        if is_loopback_host(config.gate.host) or config.gate.host in ("0.0.0.0", "::", ""):
             # Listen on the tailnet address only - never on the LAN or all interfaces.
-            config.server.host = tailnet_ip
+            config.gate.host = tailnet_ip
             result.notes.append(f"listening on the Tailscale address {tailnet_ip}")
-        elif not _in_tailnet(config.server.host):
+        elif not _in_tailnet(config.gate.host):
             raise ConfigError(
-                f"network.mode = 'tailscale' but server.host = {config.server.host!r} is not a Tailscale "
-                "address; leave server.host unset to use the tailnet address automatically"
+                f"network.mode = 'tailscale' but gate.host = {config.gate.host!r} is not a Tailscale "
+                "address; leave gate.host unset to use the tailnet address automatically"
             )
-        if not config.server.public_url:
-            config.server.public_url = f"https://{info.dns_name}:{config.server.port}"
+        if not config.gate.public_url:
+            config.gate.public_url = f"https://{info.dns_name}:{config.gate.port}"
         if config.tls.mode == "self-signed":
             cert, key = tailscale_cert(info, config.config_dir / "tls", run)
             config.tls.mode, config.tls.cert_file, config.tls.key_file = "files", str(cert), str(key)
             result.notes.append(f"using the Tailscale certificate for {info.dns_name}")
     elif mode == "cloudflare":
-        if not is_loopback_host(config.server.host):
+        if not is_loopback_host(config.gate.host):
             raise ConfigError("network.mode = 'cloudflare' must listen on loopback (the tunnel connects locally)")
-        if not config.server.public_url:
-            raise ConfigError("network.mode = 'cloudflare' needs server.public_url (your tunnel's hostname)")
+        if not config.gate.public_url:
+            raise ConfigError("network.mode = 'cloudflare' needs gate.public_url (your tunnel's hostname)")
         result.notes.append("expecting cloudflared to forward to this address; no router ports needed")
     elif mode == "letsencrypt":
         if config.tls.mode != "files":
             raise ConfigError("network.mode = 'letsencrypt' needs tls.mode = 'files' with certbot's certificate")
-        if not config.server.public_url:
-            raise ConfigError("network.mode = 'letsencrypt' needs server.public_url (https://your.domain:port)")
+        if not config.gate.public_url:
+            raise ConfigError("network.mode = 'letsencrypt' needs gate.public_url (https://your.domain:port)")
     config.validate()
     return result

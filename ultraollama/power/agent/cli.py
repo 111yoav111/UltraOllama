@@ -50,12 +50,8 @@ def _llama_text(lc: dict[str, Any]) -> str:
 
 
 def _config_dir(value: Path | None) -> Path:
-    import os
-
-    if value is not None:
-        return value
-    env = os.environ.get("OLLAMAPOWER_CONFIG_DIR")
-    return Path(env) if env else default_config_dir()
+    # ULTRAOLLAMA_CONFIG_DIR, then OLLAMAPOWER_CONFIG_DIR, then the default (OllamaPower's old dir until migrated).
+    return value if value is not None else default_config_dir()
 
 
 def _load_agent(config_dir: Path) -> Any:

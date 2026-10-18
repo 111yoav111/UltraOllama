@@ -48,8 +48,8 @@ def test_tailscale_mode_binds_to_tailnet_and_uses_its_cert(tmp_path):
     cfg.network.mode = "tailscale"
     run, calls = fake_tailscale(tmp_path)
     result = apply_network_mode(cfg, run)
-    assert cfg.server.host == "100.101.102.103"  # not the LAN, not 0.0.0.0
-    assert cfg.server.public_url == "https://my-pc.tail1234.ts.net:8443"
+    assert cfg.gate.host == "100.101.102.103"  # not the LAN, not 0.0.0.0
+    assert cfg.gate.public_url == "https://my-pc.tail1234.ts.net:8443"
     assert cfg.tls.mode == "files" and Path(cfg.tls.cert_file).exists()
     assert Path(cfg.tls.key_file).stat().st_mode & 0o077 == 0 or sys.platform == "win32"
     assert any("Tailscale" in n for n in result.notes)
@@ -60,13 +60,13 @@ def test_tailscale_mode_keeps_explicit_settings(tmp_path):
     cfg = Config()
     cfg.config_dir = tmp_path
     cfg.network.mode = "tailscale"
-    cfg.server.host = "100.101.102.103"
-    cfg.server.public_url = "https://gate.example"
+    cfg.gate.host = "100.101.102.103"
+    cfg.gate.public_url = "https://gate.example"
     cfg.tls.mode = "files"
     cfg.tls.cert_file = cfg.tls.key_file = "x"
     run, calls = fake_tailscale(tmp_path)
     apply_network_mode(cfg, run)
-    assert cfg.server.public_url == "https://gate.example" and cfg.tls.cert_file == "x"
+    assert cfg.gate.public_url == "https://gate.example" and cfg.tls.cert_file == "x"
     assert not any(c[:2] == ["tailscale", "cert"] for c in calls)
 
 
@@ -90,11 +90,11 @@ def test_cloudflare_mode(tmp_path):
     cfg = load_config(p, env={})
     assert cfg.network.trusted_proxies == ["127.0.0.1/32", "::1/128"]  # the local cloudflared
     apply_network_mode(cfg)
-    cfg.server.host = "0.0.0.0"
+    cfg.gate.host = "0.0.0.0"
     with pytest.raises(ConfigError, match="loopback"):
         apply_network_mode(cfg)
-    cfg.server.host = "127.0.0.1"
-    cfg.server.public_url = ""
+    cfg.gate.host = "127.0.0.1"
+    cfg.gate.public_url = ""
     with pytest.raises(ConfigError, match="public_url"):
         apply_network_mode(cfg)
 
@@ -130,7 +130,7 @@ def test_cert_reloader_picks_up_renewed_certificate(tmp_path):
 def test_doctor_reports_unreachable_ollama_and_loopback_links(tmp_path):
     cfg = Config()
     cfg.config_dir = tmp_path
-    cfg.ollama.url = "http://127.0.0.1:9"  # nothing listens here
+    cfg.gate.upstream = "http://127.0.0.1:9"  # nothing listens here
     findings = doctor.run_all(cfg)
     titles = " | ".join(f.title for f in findings)
     assert "not answering" in titles
@@ -144,10 +144,10 @@ def test_doctor_tls_checks(tmp_path):
     cfg = Config()
     cfg.config_dir = tmp_path
     cfg.tls.mode, cfg.tls.cert_file, cfg.tls.key_file = "files", str(cert), str(key)
-    cfg.server.public_url = "https://gate.example"
+    cfg.gate.public_url = "https://gate.example"
     tls_findings = doctor.check_tls(cfg)
     assert all(f.level == "ok" for f in tls_findings), tls_findings
-    cfg.server.public_url = "https://other.example"
+    cfg.gate.public_url = "https://other.example"
     assert any("not valid for other.example" in f.title for f in doctor.check_tls(cfg))
 
 
@@ -264,8 +264,8 @@ def test_service_keeps_the_config_dir(tmp_path, monkeypatch):
 
     monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path / "og"))
     linux = service.plan(None, platform="linux", home=tmp_path)
-    assert f"/usr/bin/env OLLAMAGATE_CONFIG_DIR={tmp_path / 'og'}" in linux.content
+    assert f"/usr/bin/env ULTRAOLLAMA_CONFIG_DIR={tmp_path / 'og'}" in linux.content
     assert linux.activate[-1][-1]  # enable-linger gets a real user name
     assert (
-        f'set "OLLAMAGATE_CONFIG_DIR={tmp_path / "og"}"' in service.plan(None, platform="win32", home=tmp_path).content
+        f'set "ULTRAOLLAMA_CONFIG_DIR={tmp_path / "og"}"' in service.plan(None, platform="win32", home=tmp_path).content
     )

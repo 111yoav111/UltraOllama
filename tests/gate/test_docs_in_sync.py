@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import re
 import tomllib
 from pathlib import Path
@@ -11,25 +10,10 @@ import typer.main
 
 import ultraollama
 from ultraollama.gate.__main__ import cli
-from ultraollama.gate.config import SECTIONS, Config, load_config
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs" / "ollamagate"
 README = (DOCS / "README.md").read_text(encoding="utf-8")
-
-
-def test_example_config_loads_and_matches_defaults() -> None:
-    cfg = load_config(DOCS / "config.example.toml", env={})
-    assert cfg == Config(config_dir=cfg.config_dir)
-
-
-def test_example_config_documents_every_key() -> None:
-    data = tomllib.loads((DOCS / "config.example.toml").read_text(encoding="utf-8"))
-    assert set(data) == set(SECTIONS)
-    defaults = Config()
-    for section in SECTIONS:
-        keys = {f.name for f in dataclasses.fields(getattr(defaults, section))}
-        assert set(data[section]) == keys, section
 
 
 def test_readme_cli_commands_exist() -> None:
@@ -63,8 +47,3 @@ def test_version_is_single_sourced() -> None:
     assert "version" not in pyproject["project"]
     assert pyproject["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "ultraollama.__version__"}
     assert re.fullmatch(r"\d+\.\d+\.\d+", ultraollama.__version__)
-
-
-def test_packaged_example_config_matches_the_docs() -> None:
-    packaged = Path(ultraollama.gate.__file__).parent / "config.example.toml"
-    assert packaged.read_text(encoding="utf-8") == (DOCS / "config.example.toml").read_text(encoding="utf-8")

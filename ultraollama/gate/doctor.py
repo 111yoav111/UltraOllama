@@ -28,10 +28,12 @@ def check_ollama_binding(config: Config) -> list[Finding]:
         host = urlsplit(env_host if "://" in env_host else f"http://{env_host}").hostname or ""
         if host and not is_loopback_host(host):
             findings.append(Finding("error", f"OLLAMA_HOST is set to {env_host!r} (not loopback)", OLLAMA_FIX))
-    port = urlsplit(config.ollama.url).port or 11434
-    exposed = ollama_exposed_on(port)
-    if exposed:
-        findings.append(Finding("error", f"Ollama port {port} is reachable on {', '.join(exposed)}", OLLAMA_FIX))
+    # Where the gate forwards (the hub's front door, or Ollama itself without a hub) and the real Ollama.
+    ports = sorted({urlsplit(url).port or 11434 for url in (config.gate_upstream, config.ollama.url)})
+    for port in ports:
+        exposed = ollama_exposed_on(port)
+        if exposed:
+            findings.append(Finding("error", f"Ollama port {port} is reachable on {', '.join(exposed)}", OLLAMA_FIX))
     if not findings:
         findings.append(Finding("ok", "Ollama is not reachable on non-loopback interfaces"))
     return findings
@@ -64,7 +66,7 @@ def check_config(config: Config) -> list[Finding]:
                 "warn", "logging.log_content has no effect", "Prompts and responses are never logged; remove the key."
             )
         )
-    if config.server.host in ("0.0.0.0", "::") and config.network.mode == "direct":
+    if config.gate.host in ("0.0.0.0", "::") and config.network.mode == "direct":
         findings.append(
             Finding(
                 "warn",
@@ -76,15 +78,17 @@ def check_config(config: Config) -> list[Finding]:
 
 
 def check_ollama_running(config: Config) -> list[Finding]:
-    """Is Ollama answering where OllamaGate expects it?"""
+    """Is Ollama (or the hub in front of it) answering where the gate forwards?"""
     import httpx
 
+    url = config.gate_upstream
     try:
-        r = httpx.get(config.ollama.url.rstrip("/") + "/api/version", timeout=3, trust_env=False)
+        r = httpx.get(url.rstrip("/") + "/api/version", timeout=3, trust_env=False)
         version = r.json().get("version", "?")
     except (httpx.HTTPError, ValueError, AttributeError):
-        return [Finding("error", f"Ollama is not answering at {config.ollama.url}", "Start Ollama (ollama serve).")]
-    return [Finding("ok", f"Ollama {version} is running at {config.ollama.url}")]
+        fix = "Start the hub (ultraollama power hub) or Ollama (ollama serve), or set gate.upstream."
+        return [Finding("error", f"Ollama is not answering at {url}", fix)]
+    return [Finding("ok", f"Ollama {version} is running at {url}")]
 
 
 def check_tls(config: Config) -> list[Finding]:
@@ -125,7 +129,7 @@ def check_tls(config: Config) -> list[Finding]:
     else:
         findings.append(Finding("ok", f"TLS certificate valid for {days} more days"))
     host = urlsplit(config.base_url).hostname or ""
-    if config.network.mode == "tailscale" and not config.server.public_url:
+    if config.network.mode == "tailscale" and not config.gate.public_url:
         host = ""  # filled in from Tailscale at start-up, matching the certificate it issues
     try:
         sans = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
@@ -139,7 +143,7 @@ def check_tls(config: Config) -> list[Finding]:
     if host and not matches:
         findings.append(
             Finding(
-                "warn", f"The certificate is not valid for {host}", "Add it to tls.extra_sans or fix server.public_url."
+                "warn", f"The certificate is not valid for {host}", "Add it to tls.extra_sans or fix gate.public_url."
             )
         )
     return findings
@@ -164,7 +168,7 @@ def check_network_mode(config: Config) -> list[Finding]:
             Finding(
                 "warn",
                 f"Pairing links will point at {config.base_url}, which other devices can't reach",
-                "Set server.public_url (and server.host), or use network.mode = 'tailscale'.",
+                "Set gate.public_url (and gate.host), or use network.mode = 'tailscale'.",
             )
         )
     if mode == "cloudflare":
@@ -176,7 +180,7 @@ def check_network_mode(config: Config) -> list[Finding]:
             Finding(
                 "ok",
                 f"Tunnel target should be http{'s' if config.tls.mode != 'off' else ''}://"
-                f"{config.server.host}:{config.server.port}",
+                f"{config.gate.host}:{config.gate.port}",
             )
         )
     if mode == "direct" and config.tls.mode == "self-signed":

@@ -235,7 +235,7 @@ def test_priority_queue_end_to_end(gate_factory, client):
     """With one upstream slot, a queued high-priority request beats an earlier low one."""
     import threading
 
-    gate = gate_factory(**{"server__max_upstream_concurrency": 1})
+    gate = gate_factory(**{"gate__max_upstream_concurrency": 1})
     low_token, low_dev = gate.new_device("low", limits=DeviceLimits(priority="low"))
     high_token, high_dev = gate.new_device("high", limits=DeviceLimits(priority="high"))
     done = []
@@ -338,7 +338,7 @@ def test_me_reports_device_limits(gate, client):
 def test_queue_timeout_returns_503(gate_factory, client):
     import httpx
 
-    gate = gate_factory(**{"server__max_upstream_concurrency": 1, "server__queue_timeout": 0.5})
+    gate = gate_factory(**{"gate__max_upstream_concurrency": 1, "gate__queue_timeout": 0.5})
     with client.stream(
         "POST",
         gate.url + "/api/chat",

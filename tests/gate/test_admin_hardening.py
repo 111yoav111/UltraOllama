@@ -243,7 +243,7 @@ def test_long_config_dir_uses_short_socket_path(tmp_path):
 def test_run_dir_symlink_refused(tmp_path):
     (tmp_path / "elsewhere").mkdir()
     (tmp_path / "cfg").mkdir()
-    (tmp_path / "cfg" / "run").symlink_to(tmp_path / "elsewhere")
+    ipc.run_dir(tmp_path / "cfg").symlink_to(tmp_path / "elsewhere")
     with pytest.raises(RuntimeError, match="symlink"):
         asyncio.run(ipc.start_control_server(tmp_path / "cfg", lambda c, a: asyncio.sleep(0)))
 

@@ -76,8 +76,8 @@ def test_self_signed_cert_covers_public_url_host(tmp_path):
 
     cfg = Config()
     cfg.config_dir = tmp_path
-    cfg.server.host = "0.0.0.0"
-    cfg.server.public_url = "https://home.example.net:8443"
+    cfg.gate.host = "0.0.0.0"
+    cfg.gate.public_url = "https://home.example.net:8443"
     info = prepare_tls(cfg)
     san = (
         x509.load_pem_x509_certificate(info.cert_path.read_bytes())

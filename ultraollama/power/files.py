@@ -14,7 +14,7 @@ from ..common.files import POSIX as POSIX
 from ..common.files import permission_problem as permission_problem
 from ..common.files import private_dir as private_dir
 from ..common.files import write_private as write_private
-from .core.auth import TOKEN_ENV, token_weakness
+from .core.auth import LEGACY_TOKEN_ENV, TOKEN_ENV, token_weakness
 
 # ----- .env ----------------------------------------------------------------------------
 
@@ -46,9 +46,16 @@ def load_token(env_path: Path, environ: dict[str, str] | None = None) -> str | N
 def token_and_source(env_path: Path, environ: dict[str, str] | None = None) -> tuple[str | None, str]:
     """(token, ``"environment"`` or ``"file"``): the environment wins over the ``.env`` file."""
     environ = dict(os.environ) if environ is None else environ
-    if environ.get(TOKEN_ENV):
-        return environ[TOKEN_ENV], "environment"
-    return read_env_file(env_path).get(TOKEN_ENV) or None, "file"
+    for name in (TOKEN_ENV, LEGACY_TOKEN_ENV):
+        if environ.get(name):
+            return environ[name], "environment"
+    return file_token(env_path), "file"
+
+
+def file_token(env_path: Path) -> str | None:
+    """The token in ``.env`` (under its new or its old name)."""
+    values = read_env_file(env_path)
+    return values.get(TOKEN_ENV) or values.get(LEGACY_TOKEN_ENV) or None
 
 
 def token_problem(env_path: Path, environ: dict[str, str] | None = None) -> tuple[str | None, str | None]:
@@ -73,7 +80,8 @@ def token_fix(env_path: Path, environ: dict[str, str] | None = None) -> str:
     if token is None:
         return "run `ollamapower init`"
     if source == "environment":
-        return f"unset {TOKEN_ENV} (or set it to a strong token)"
+        name = TOKEN_ENV if (environ if environ is not None else os.environ).get(TOKEN_ENV) else LEGACY_TOKEN_ENV
+        return f"unset {name} (or set it to a strong token)"
     return "run `ollamapower init --rotate-token`"
 
 
@@ -84,7 +92,7 @@ def write_token(env_path: Path, token: str) -> None:
         lines = [
             ln
             for ln in env_path.read_text(encoding="utf-8").splitlines()
-            if ln.partition("=")[0].strip().removeprefix("export ").strip() != TOKEN_ENV
+            if ln.partition("=")[0].strip().removeprefix("export ").strip() not in (TOKEN_ENV, LEGACY_TOKEN_ENV)
         ]
     except FileNotFoundError:
         pass

@@ -54,11 +54,11 @@ def test_tailscale_never_listens_on_all_interfaces(tmp_path):
     cfg = Config()
     cfg.config_dir = tmp_path
     cfg.network.mode = "tailscale"
-    cfg.server.host = "0.0.0.0"
+    cfg.gate.host = "0.0.0.0"
     run, _ = fake_tailscale(tmp_path)
     apply_network_mode(cfg, run)
-    assert cfg.server.host == "100.101.102.103"
-    cfg.server.host = "192.168.1.10"
+    assert cfg.gate.host == "100.101.102.103"
+    cfg.gate.host = "192.168.1.10"
     with pytest.raises(ConfigError, match="not a Tailscale address"):
         apply_network_mode(cfg, run)
 
@@ -104,7 +104,7 @@ def test_serve_refuses_root_without_flag(monkeypatch, tmp_path):
 
     from ultraollama.gate.__main__ import cli
 
-    monkeypatch.setenv("OLLAMAGATE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
     monkeypatch.setattr(service, "running_as_admin", lambda: True)
     r = CliRunner().invoke(cli, ["serve", "--no-tui"])
     assert r.exit_code == 2 and "Refusing" in r.output

@@ -251,7 +251,7 @@ def windows_dir_is_private(config_dir: Path | str, home: Path | str) -> bool:
 
     Windows doesn't use the POSIX modes ``write_private`` sets. Files are private
     because the profile folder's ACL admits only its owner (and admins), and new
-    files inherit that. A config dir moved elsewhere with ``OLLAMAPOWER_CONFIG_DIR``
+    files inherit that. A config dir moved elsewhere with ``ULTRAOLLAMA_CONFIG_DIR``
     (``D:\\OllamaPower``, ``C:\\OllamaPower``) inherits that drive's ACL, which
     usually lets every local user read the token and the hub key.
     """
@@ -296,7 +296,7 @@ def check_permissions(config: Config, platform: str = sys.platform, home: Path |
             Finding(
                 "warn",
                 f"{d} is outside your user profile: other users of this PC may be able to read the token and keys",
-                "Use the default config dir (unset OLLAMAPOWER_CONFIG_DIR), or restrict this one: "
+                "Use the default config dir (unset ULTRAOLLAMA_CONFIG_DIR), or restrict this one: "
                 f'icacls "{d}" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"',
             )
         ]

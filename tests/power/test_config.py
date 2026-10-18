@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from ultraollama.power.config import Config, ConfigError, load_config
+from ultraollama.power.config import ConfigError, load_config
 
 
 def test_defaults_are_valid_and_safe(tmp_path):
@@ -55,24 +55,6 @@ def test_invalid_configs(tmp_path, toml):
 def test_unknown_env_section(tmp_path):
     with pytest.raises(ConfigError):
         load_config(env={"OLLAMAPOWER_CONFIG_DIR": str(tmp_path), "OLLAMAPOWER_NOPE__X": "1"})
-
-
-def test_example_config_is_the_default(tmp_path):
-    from pathlib import Path
-
-    from ultraollama.power import config as c
-
-    root = Path(__file__).resolve().parents[2] / "docs" / "ollamapower"
-    packaged = Path(c.__file__).parent / "config.example.toml"
-    assert (root / "config.example.toml").read_text() == packaged.read_text()
-    cfg = load_config(packaged, env={"OLLAMAPOWER_CONFIG_DIR": str(tmp_path)})
-    default = Config()
-    assert (cfg.hub, cfg.ollama, cfg.control, cfg.logging) == (
-        default.hub,
-        default.ollama,
-        default.control,
-        default.logging,
-    )
 
 
 def test_url_without_port_is_refused(tmp_path):

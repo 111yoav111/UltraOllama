@@ -82,7 +82,7 @@ jobs:
           cd /tmp && python - <<'EOF'
           from importlib import resources
           for pkg, name in [
-              ("ultraollama.gate", "config.example.toml"),
+              ("ultraollama", "config.example.toml"),
               ("ultraollama.gate.web", "app.html"),
               ("ultraollama.gate.web", "app.js"),
               ("ultraollama.gate.web", "app.css"),
@@ -90,7 +90,6 @@ jobs:
               ("ultraollama.gate.web", "pair.js"),
               ("ultraollama.gate.web", "pair.css"),
               ("ultraollama.gate.tui", "gate.tcss"),
-              ("ultraollama.power", "config.example.toml"),
               ("ultraollama.power", "agent.example.toml"),
               ("ultraollama.power.llamacpp", "pins.json"),
               ("ultraollama.power.hub", "catalog.json"),

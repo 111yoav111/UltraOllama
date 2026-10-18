@@ -280,7 +280,7 @@ class GateTUI(App[None]):
         warn = self._q("#warnings", Static)
         warnings = list(self.warnings)
         if is_loopback_host(urlsplit(self.admin.config.base_url).hostname or ""):
-            warnings.append("server.public_url is not set: pairing links point at loopback, phones can't reach them.")
+            warnings.append("gate.public_url is not set: pairing links point at loopback, phones can't reach them.")
         if self.ollama.reachable is False and self.ollama_url:
             warnings.append(f"Ollama not reachable at {self.ollama_url} ({self.ollama.error})")
         warn.update(Text("\n".join("⚠ " + w for w in warnings), style="bold red") if warnings else "")
@@ -565,7 +565,7 @@ class GateTUI(App[None]):
             "audit": "#audit-table",
             "pairing": "#pair-open",
             "bans": "#ban-table",
-            "settings": "#set-server-public_url",
+            "settings": "#set-gate-public_url",
         }.get(tab)
         if target:
             self._q(target).focus()

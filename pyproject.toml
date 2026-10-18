@@ -78,10 +78,10 @@ version = { attr = "ultraollama.__version__" }
 include = ["ultraollama*", "ollamagate", "ollamapower"]
 
 [tool.setuptools.package-data]
-"ultraollama.gate" = ["config.example.toml"]
+"ultraollama" = ["config.example.toml"]
 "ultraollama.gate.web" = ["*.html", "*.js", "*.css"]
 "ultraollama.gate.tui" = ["*.tcss"]
-"ultraollama.power" = ["config.example.toml", "agent.example.toml"]
+"ultraollama.power" = ["agent.example.toml"]
 "ultraollama.power.llamacpp" = ["pins.json"]
 "ultraollama.power.hub" = ["catalog.json"]
 "ultraollama.power.tui" = ["*.tcss"]

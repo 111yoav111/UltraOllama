@@ -46,7 +46,7 @@ def prepare_tls(config: Config) -> TLSInfo | None:
     else:
         # The public_url host too, so clients that trust cert.pem (not just the pin) accept it.
         public_host = urlsplit(config.base_url).hostname or ""
-        sans = tls.default_sans(config.server.host, [*config.tls.extra_sans, public_host])
+        sans = tls.default_sans(config.gate.host, [*config.tls.extra_sans, public_host])
         cert, key = tls.ensure_self_signed(config.config_dir / "tls", sans)
     return TLSInfo(cert, key, tls.cert_fingerprint(cert))
 
@@ -128,14 +128,14 @@ def build_uvicorn_config(
     client_ca: tls.ClientCA | None = None,
 ) -> uvicorn.Config:
     protocol = make_guarded_protocol(
-        header_timeout=config.server.header_timeout,
-        max_connections_per_ip=config.server.max_connections_per_ip,
+        header_timeout=config.gate.header_timeout,
+        max_connections_per_ip=config.gate.max_connections_per_ip,
         trusted=parse_networks(config.network.trusted_proxies),
     )
     uv_config = uvicorn.Config(
         app,
-        host=config.server.host,
-        port=config.server.port,
+        host=config.gate.host,
+        port=config.gate.port,
         http=protocol,
         # No WebSocket routes exist; an upgrade would also detach the connection
         # from GuardedH11Protocol and leak its per-IP connection count.
@@ -152,7 +152,7 @@ def build_uvicorn_config(
         ssl_certfile=str(tls_info.cert_path) if tls_info else None,
         ssl_keyfile=str(tls_info.key_path) if tls_info else None,
         timeout_keep_alive=30,
-        limit_concurrency=config.server.max_connections,
+        limit_concurrency=config.gate.max_connections,
         h11_max_incomplete_event_size=16 * 1024,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )

@@ -45,7 +45,7 @@ def test_revoke_during_slow_upload_blocks_request(gate):
 
 
 def test_body_timeout(gate_factory):
-    gate = gate_factory(**{"server__body_timeout": 0.5})
+    gate = gate_factory(**{"gate__body_timeout": 0.5})
     with socket.create_connection(_host_port(gate.url), timeout=5) as s:
         s.sendall(_raw_headers(gate, "/api/chat", 100) + b"{")
         reply = s.recv(4096)
@@ -54,7 +54,7 @@ def test_body_timeout(gate_factory):
 
 
 def test_slowloris_headers_are_cut_off(gate_factory):
-    gate = gate_factory(**{"server__header_timeout": 0.5})
+    gate = gate_factory(**{"gate__header_timeout": 0.5})
     with socket.create_connection(_host_port(gate.url), timeout=5) as s:
         s.sendall(b"GET /api/tags HTTP/1.1\r\nHost: x\r\n")  # never finishes the headers
         start = time.monotonic()
@@ -63,7 +63,7 @@ def test_slowloris_headers_are_cut_off(gate_factory):
 
 
 def test_per_ip_connection_cap(gate_factory):
-    gate = gate_factory(**{"server__max_connections_per_ip": 3})
+    gate = gate_factory(**{"gate__max_connections_per_ip": 3})
     socks = [socket.create_connection(_host_port(gate.url), timeout=5) for _ in range(3)]
     try:
         extra = socket.create_connection(_host_port(gate.url), timeout=5)
@@ -247,7 +247,7 @@ def test_silent_tls_client_is_dropped(fake_ollama, tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "TLS_HANDSHAKE_TIMEOUT", 0.5)
     cfg = Config()
     cfg.config_dir = tmp_path
-    cfg.ollama.url = fake_ollama[0].url
+    cfg.gate.upstream = fake_ollama[0].url
     cert, key = tls.ensure_self_signed(tmp_path / "tls", ["127.0.0.1"])
     state = State()
     server = ThreadedServer(

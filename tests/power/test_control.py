@@ -79,7 +79,10 @@ class Setup:
         cfg = Config()
         cfg.config_dir = tmp_path / "hub"
         for key, value in control.items():
-            setattr(cfg.control, key, value)
+            if key == "ban_failures":  # the control plane's bans are the shared [bans] now
+                cfg.bans.failures = value
+            else:
+                setattr(cfg.control, key, value)
         self.state = StateStore(tmp_path / "hub" / "state.json")
         self.hub = Hub(cfg, self.state)
         self.key = hub_key

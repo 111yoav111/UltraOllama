@@ -26,8 +26,9 @@ def run(*args, env=None):
 
 @pytest.fixture
 def cfg_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("OLLAMAPOWER_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
     monkeypatch.delenv("OLLAMAPOWER_TOKEN", raising=False)
+    monkeypatch.delenv("ULTRAOLLAMA_TOKEN", raising=False)
     return tmp_path
 
 
@@ -247,8 +248,9 @@ def test_hub_end_to_end(fake_ollama, tmp_path):
     upstream, rec = fake_ollama
     port = free_port()
     (tmp_path / "config.toml").write_text(f'[hub]\nport = {port}\n[ollama]\nurl = "{upstream.url}"\n')
-    env = {**os.environ, "OLLAMAPOWER_CONFIG_DIR": str(tmp_path)}
+    env = {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path)}
     env.pop("OLLAMAPOWER_TOKEN", None)
+    env.pop("ULTRAOLLAMA_TOKEN", None)
     proc = subprocess.Popen(
         [sys.executable, "-m", "ollamapower", "hub", "--no-tui", "--allow-root"],
         env=env,
@@ -278,7 +280,7 @@ def test_hub_end_to_end(fake_ollama, tmp_path):
         proc.send_signal(signal.SIGINT)
         out, _ = proc.communicate(timeout=15)
     assert proc.returncode == 0, out
-    assert "front door on" in out and "OLLAMAPOWER_TOKEN is not set" in out
+    assert "front door on" in out and "ULTRAOLLAMA_TOKEN is not set" in out
     assert not (tmp_path / "run" / "admin.json").exists()
     assert (tmp_path / "state.json").exists()
     kinds = [json.loads(line)["kind"] for line in (tmp_path / "logs" / "events.jsonl").read_text().splitlines()]
@@ -291,8 +293,9 @@ def test_cli_output_survives_a_narrow_encoding(tmp_path):
     logs.mkdir()
     entry = {"ts": 1_700_000_000, "kind": "note", "msg": "loading… hub → helper ✓"}
     (logs / "events.jsonl").write_text(json.dumps(entry, ensure_ascii=False) + "\n", encoding="utf-8")
-    env = {**os.environ, "OLLAMAPOWER_CONFIG_DIR": str(tmp_path), "PYTHONIOENCODING": "cp1252"}
+    env = {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path), "PYTHONIOENCODING": "cp1252"}
     env.pop("OLLAMAPOWER_TOKEN", None)
+    env.pop("ULTRAOLLAMA_TOKEN", None)
     result = subprocess.run(
         [sys.executable, "-m", "ollamapower", "logs", "--file", "events"],
         env=env,

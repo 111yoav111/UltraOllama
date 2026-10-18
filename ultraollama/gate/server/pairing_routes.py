@@ -103,7 +103,7 @@ def register_pairing_routes(
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
             return _json(415, {"error": "expected application/json"})
         try:
-            body = await asyncio.wait_for(read_body_limited(request, MAX_CLAIM_BODY), config.server.body_timeout)
+            body = await asyncio.wait_for(read_body_limited(request, MAX_CLAIM_BODY), config.gate.body_timeout)
         except BodyTooLarge:
             return _json(413, {"error": "request too large"})
         except TimeoutError:

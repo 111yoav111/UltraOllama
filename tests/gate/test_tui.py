@@ -20,7 +20,7 @@ SHOTS = os.environ.get("OLLAMAGATE_TUI_SHOTS")  # set to a directory to save SVG
 
 def make_admin() -> Admin:
     cfg = Config()
-    cfg.server.public_url = "https://gate.example:8443"
+    cfg.gate.public_url = "https://gate.example:8443"
     return Admin(State(), cfg, "ab" * 32)
 
 

@@ -29,11 +29,15 @@ ConfigOption = typer.Option(None, "--config", "-c", help="Path to config.toml", 
 
 
 def _load(config_path: Path | None) -> Config:
+    from ..common.cli import show_notes
+
     try:
-        return load_config(config_path)
+        config = load_config(config_path)
     except ConfigError as exc:
         typer.secho(f"Config error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from None
+    show_notes(config)
+    return config
 
 
 def _call(config_path: Path | None, cmd: str, **args: Any) -> Any:
@@ -150,7 +154,7 @@ def serve(
         from urllib.parse import urlsplit
 
         if is_loopback_host(urlsplit(config.base_url).hostname or ""):
-            warnings.append("server.public_url is not set: pairing links point at loopback; phones can't reach them.")
+            warnings.append("gate.public_url is not set: pairing links point at loopback; phones can't reach them.")
         for w in warnings:
             typer.secho(f"WARNING: {w}", fg=typer.colors.RED, err=True)
         typer.echo("Pair a device with:  ollamagate pair")
@@ -172,7 +176,7 @@ def serve(
                 from .tui.app import GateTUI
 
                 tui = GateTUI(
-                    admin, services=server_task, warnings=warnings, log_lines=log_lines, ollama_url=config.ollama.url
+                    admin, services=server_task, warnings=warnings, log_lines=log_lines, ollama_url=config.gate_upstream
                 )
                 crashed = None
                 try:

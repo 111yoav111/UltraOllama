@@ -40,8 +40,8 @@ def test_hub_and_agent_end_to_end(fake_ollama, tmp_path):
     upstream, _ = fake_ollama
     hub_dir, agent_dir = tmp_path / "hub", tmp_path / "agent"
     base = {k: v for k, v in os.environ.items() if not k.startswith("OLLAMAPOWER_")}
-    hub_env = {**base, "OLLAMAPOWER_CONFIG_DIR": str(hub_dir)}
-    agent_env = {**base, "OLLAMAPOWER_CONFIG_DIR": str(agent_dir)}
+    hub_env = {**base, "ULTRAOLLAMA_CONFIG_DIR": str(hub_dir)}
+    agent_env = {**base, "ULTRAOLLAMA_CONFIG_DIR": str(agent_dir)}
 
     init = cli("init", env=hub_env)
     assert init.returncode == 0, init.stderr
@@ -132,7 +132,7 @@ def test_hub_and_agent_end_to_end(fake_ollama, tmp_path):
 def test_agent_without_token_explains(tmp_path):
     env = {
         **{k: v for k, v in os.environ.items() if not k.startswith("OLLAMAPOWER_")},
-        "OLLAMAPOWER_CONFIG_DIR": str(tmp_path),
+        "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path),
     }
     r = cli("agent", "--no-tui", "--allow-root", "--hub", "127.0.0.1", env=env)
     assert r.returncode == 2 and "token show" in r.stderr
@@ -146,8 +146,8 @@ def test_agent_refuses_unknown_key_headless(tmp_path):
     hub_dir, agent_dir = tmp_path / "hub", tmp_path / "agent"
     env = {k: v for k, v in os.environ.items() if not k.startswith("OLLAMAPOWER_")}
     hub_env, agent_env = (
-        {**env, "OLLAMAPOWER_CONFIG_DIR": str(hub_dir)},
-        {**env, "OLLAMAPOWER_CONFIG_DIR": str(agent_dir)},
+        {**env, "ULTRAOLLAMA_CONFIG_DIR": str(hub_dir)},
+        {**env, "ULTRAOLLAMA_CONFIG_DIR": str(agent_dir)},
     )
     assert cli("init", env=hub_env).returncode == 0
     (hub_dir / "config.toml").write_text(f"[hub]\nport = {free_port()}\n[control]\nport = {port}\n")

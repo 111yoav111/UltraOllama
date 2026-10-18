@@ -43,8 +43,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from ...common.aio import wait_for
 from ...common.bans import BanList
+from ...config import BansConfig, ControlConfig
 from .. import __version__
-from ..config import ControlConfig
 from ..core import protocol
 from ..core.auth import check_token
 from ..core.channel import PRE_AUTH_MAX_FRAME, Channel
@@ -98,6 +98,7 @@ class ControlServer:
         key: rsa.RSAPrivateKey,
         token: str | None,
         emit: Any,
+        bans: BansConfig | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -105,8 +106,9 @@ class ControlServer:
         self.token = token
         self.emit = emit
         self.networks = [ipaddress.ip_network(c, strict=False) for c in config.allowed_networks]
+        bans = bans or BansConfig()
         self.bans = BanList(
-            config.ban_failures, config.ban_window, config.ban_seconds, config.max_ban_seconds, evict_when_full=False
+            bans.failures, bans.window_seconds, bans.ban_seconds, bans.max_ban_seconds, evict_when_full=False
         )
         self.server: asyncio.AbstractServer | None = None
         self._tests: dict[str, _NetTest] = {}

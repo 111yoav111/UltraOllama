@@ -109,7 +109,7 @@ def make_config(tmp_path):
         cfg = Config()
         cfg.config_dir = tmp_path
         cfg.tls.mode = "off"
-        cfg.ollama.url = ollama_url
+        cfg.gate.upstream = ollama_url
         cfg.ollama.read_timeout = 10
         for dotted, value in overrides.items():
             section, key = dotted.split("__")

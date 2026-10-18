@@ -28,7 +28,7 @@ def mtls_gate(fake_ollama, tmp_path):
     upstream, _ = fake_ollama
     cfg = Config()
     cfg.config_dir = tmp_path
-    cfg.ollama.url = upstream.url
+    cfg.gate.upstream = upstream.url
     cfg.tls.client_certs = True
     cfg.validate()
     cert, key = tls.ensure_self_signed(tmp_path / "tls", ["127.0.0.1"])

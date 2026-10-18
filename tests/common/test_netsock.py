@@ -65,7 +65,7 @@ def test_hub_reports_a_busy_front_door(tmp_path, monkeypatch):
         other.listen()
         port = other.getsockname()[1]
         (tmp_path / "config.toml").write_text(f"[hub]\nport = {port}\n[control]\nenabled = false\n")
-        monkeypatch.setenv("OLLAMAPOWER_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
         monkeypatch.delenv("OLLAMAPOWER_TOKEN", raising=False)
         result = CliRunner().invoke(cli, ["hub", "--no-tui", "--allow-root"])
     assert result.exit_code == 1, result.output
