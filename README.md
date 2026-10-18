@@ -13,9 +13,19 @@
 The goal: pool the power of all your PCs, and use it securely from any of your
 devices, anywhere.
 
-Until the merge is done, use the two projects as they are. Both full
-histories are already here, under `legacy/ollamagate/` and
-`legacy/ollamapower/`; progress is written down in
+Both programs already install together, as one package:
+
+```bash
+pipx install git+https://github.com/111yoav111/UltraOllama
+ultraollama gate --help    # was `ollamagate`
+ultraollama power --help   # was `ollamapower`
+```
+
+The old `ollamagate` and `ollamapower` commands still work as aliases, and
+existing configs, state and service files are used as they are. Until the
+merge is done, each program's own README is the reference:
+[OllamaGate](docs/ollamagate/README.md) and
+[OllamaPower](docs/ollamapower/README.md). Progress is written down in
 [docs/MERGE_LOG.md](docs/MERGE_LOG.md).
 
 ## License
