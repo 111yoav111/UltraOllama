@@ -8,13 +8,15 @@ from __future__ import annotations
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "images" / "benchmarks.svg"
-W, H = 1000, 300
+W, H = 1000, 340
 BAR, LABEL_W, SCALE_W = 26, 196, 200
 
 DESCRIPTION = (
     "Left: gpt-oss 20B, a 13.8 GB build, on a laptop with 7.4 GB of RAM. The laptop alone would page the model "
     "from disk at about 0.3 tokens per second (estimated); with a desktop RTX 3060 helping over Wi-Fi it ran at "
-    "5.7 tokens per second, about 17 times faster, so the hub uses split mode. Right: a 30B MoE model that fits "
+    "5.7 tokens per second, about 17 times faster, so the hub uses split mode. The laptop: Intel Core i3-1115G4, "
+    "integrated graphics, 7.4 GB RAM, on Wi-Fi; the desktop: Intel Core i7-11700F, RTX 3060 12 GB, 15.3 GB RAM, "
+    "wired. Right: a 30B MoE model that fits "
     "the hub's GPU plus RAM ran at 21 to 26 tokens per second on Ollama alone and 8 to 10 split with a 2-core "
     "laptop helper on Wi-Fi; the hub measured this and kept Ollama."
 )
@@ -34,6 +36,7 @@ STYLE = """<style>
   .tick { font-size: 11.5px; fill: var(--muted); }
   .note { font-size: 13px; fill: var(--ink2); font-style: italic; }
   .leg { font-size: 12.5px; fill: var(--ink2); }
+  .hw { font-size: 11.5px; fill: var(--muted); }
   .grid { stroke: var(--grid); stroke-width: 1; }
   .use { fill: var(--use); }
   .alt { fill: var(--alt); }
@@ -51,7 +54,9 @@ def bar(x0: float, x1: float, y: int, h: int, cls: str, round_end: bool = True, 
     )
 
 
-def panel(px: int, title: str, sub: str, rows: list[tuple], vmax: float, ticks: list[int], note: str) -> list[str]:
+def panel(
+    px: int, title: str, sub: str, rows: list[tuple], vmax: float, ticks: list[int], note: str, hardware: list[str]
+) -> list[str]:
     """One measurement: a title, a bar per engine (a lighter tail for a range of runs), the axis and a note."""
     top = 98
     out = [f'<text class="t" x="{px}" y="44">{title}</text>', f'<text class="s" x="{px}" y="66">{sub}</text>']
@@ -76,6 +81,8 @@ def panel(px: int, title: str, sub: str, rows: list[tuple], vmax: float, ticks: 
             out.append(bar(x0, sx(lo), y, BAR, cls, round_end=False))
         out.append(f'<text class="val" x="{sx(hi) + 8:.1f}" y="{y + 18}">{value}</text>')
     out.append(f'<text class="note" x="{px}" y="{axis_y + 50}">{note}</text>')
+    for i, line in enumerate(hardware):
+        out.append(f'<text class="hw" x="{px}" y="{axis_y + 74 + i * 17}">{line}</text>')
     return out
 
 
@@ -99,6 +106,10 @@ def chart() -> str:
         6,
         [0, 2, 4, 6],
         "Split mode wins: the hub uses it.",
+        [
+            "Hub: laptop, Intel Core i3-1115G4, integrated graphics, 7.4 GB RAM, Wi-Fi (~90 Mbit/s)",
+            "Helper: desktop, Intel Core i7-11700F, RTX 3060 12 GB, 15.3 GB RAM, wired",
+        ],
     )
     parts += panel(
         528,
@@ -111,6 +122,10 @@ def chart() -> str:
         30,
         [0, 10, 20, 30],
         "Split mode is slower: the hub measured it and kept Ollama.",
+        [
+            "Hub: the desktop (RTX 3060 12 GB, 15.3 GB RAM), wired",
+            "Helper: the laptop (2 cores, no GPU lent), ~2 GB of RAM over Wi-Fi",
+        ],
     )
     legend_y = H - 26
     parts += [

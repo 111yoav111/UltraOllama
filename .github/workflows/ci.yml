@@ -7,7 +7,7 @@ name: CI
 # - "Run workflow": the same as a merge into main; with full_matrix, Linux, Windows and macOS
 # - release tags (v*): Linux, Windows and macOS
 # - once a month: the dependency audit only (new advisories for pinned packages)
-# Pushes to other branches never run it, and docs-only changes are skipped (the gate's
+# Pushes to other branches never run it, and docs-only changes are skipped (the READMEs
 # README and the example configs are tested, see tests/; later patterns override earlier
 # ones). Tests run locally before every push
 # (`ruff check . && ruff format --check . && python -m pytest -q`).
@@ -15,11 +15,11 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["**", "!**.md", "docs/ollamagate/README.md"]
+    paths: ["**", "!**.md", "README.md", "docs/REFERENCE.md", "docs/ollamagate/README.md"]
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["**", "!**.md", "docs/ollamagate/README.md"]
+    paths: ["**", "!**.md", "README.md", "docs/REFERENCE.md", "docs/ollamagate/README.md"]
   schedule:
     - cron: "17 6 3 * *"  # 06:17 UTC on the 3rd of each month
   workflow_dispatch:

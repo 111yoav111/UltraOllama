@@ -199,6 +199,35 @@ helper, and the security of the devices you pair.
   server from starting rather than silently dropping the rules. GeoIP is coarse:
   VPNs and proxies defeat it, so it narrows the crowd, it isn't authentication.
 
+### `uo setup` and `ultraollama power setup` / `uninstall` (sudo)
+
+UltraOllama itself never runs as root: the hub, the gate and the agent refuse
+to, and so do `setup` and `uninstall`. Those two run as the user and call
+`sudo --` only for fixed argument lists, never through a shell; the only values
+in them are validated port numbers, `127.0.0.1` and this PC's private LAN
+networks (at most a /16, never Docker or VM bridges). Every command is shown,
+with a plain-language summary, before the user confirms; `--print` only shows
+them.
+
+- Ollama's port is set in a drop-in file of UltraOllama's own
+  (`/etc/systemd/system/ollama.service.d/ollamapower.conf`, the name it had in
+  OllamaPower); the owner's `override.conf` is never edited, and setup refuses
+  if anything else already sets `OLLAMA_HOST`. Uninstall deletes that one file.
+- Before adding a firewall rule, setup checks (read-only, independent of the
+  system language) whether it exists already; such a rule is left alone and
+  never removed by uninstall. Only rules really added are recorded, in an
+  owner-only file.
+- Uninstall refuses a record it didn't write (another port, a network that isn't
+  a private LAN, an unknown firewall), so a tampered record can't make it close
+  other ports. An uninstall that fails half-way keeps the record, and running it
+  again finishes the job.
+- Opening port 9000 exposes the control plane only: it drops non-private
+  addresses before any handshake and only admits helpers holding the cluster
+  token or a token of their own. Ollama's own API stays on loopback.
+- `uo setup --remote` edits only `gate.enabled` (and `network.mode`, when the
+  owner accepts Tailscale) in `config.toml`, and puts the file back if the
+  result doesn't load.
+
 ### Remote access to the pool (the gate and the hub in one process)
 
 - **In-process, not over the network.** Under `ultraollama serve` the gate hands

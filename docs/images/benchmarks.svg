@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" height="300" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" width="1000" height="340" role="img" aria-labelledby="t d">
 <title id="t">Measured speeds: pooling where it helps, Ollama where it does not</title>
-<desc id="d">Left: gpt-oss 20B, a 13.8 GB build, on a laptop with 7.4 GB of RAM. The laptop alone would page the model from disk at about 0.3 tokens per second (estimated); with a desktop RTX 3060 helping over Wi-Fi it ran at 5.7 tokens per second, about 17 times faster, so the hub uses split mode. Right: a 30B MoE model that fits the hub's GPU plus RAM ran at 21 to 26 tokens per second on Ollama alone and 8 to 10 split with a 2-core laptop helper on Wi-Fi; the hub measured this and kept Ollama.</desc>
+<desc id="d">Left: gpt-oss 20B, a 13.8 GB build, on a laptop with 7.4 GB of RAM. The laptop alone would page the model from disk at about 0.3 tokens per second (estimated); with a desktop RTX 3060 helping over Wi-Fi it ran at 5.7 tokens per second, about 17 times faster, so the hub uses split mode. The laptop: Intel Core i3-1115G4, integrated graphics, 7.4 GB RAM, on Wi-Fi; the desktop: Intel Core i7-11700F, RTX 3060 12 GB, 15.3 GB RAM, wired. Right: a 30B MoE model that fits the hub's GPU plus RAM ran at 21 to 26 tokens per second on Ollama alone and 8 to 10 split with a 2-core laptop helper on Wi-Fi; the hub measured this and kept Ollama.</desc>
 <style>
   svg { --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #77766f;
         --grid: #e4e3dd; --use: #2a78d6; --alt: #b4b2a9; }
@@ -16,12 +16,13 @@
   .tick { font-size: 11.5px; fill: var(--muted); }
   .note { font-size: 13px; fill: var(--ink2); font-style: italic; }
   .leg { font-size: 12.5px; fill: var(--ink2); }
+  .hw { font-size: 11.5px; fill: var(--muted); }
   .grid { stroke: var(--grid); stroke-width: 1; }
   .use { fill: var(--use); }
   .alt { fill: var(--alt); }
   .range { opacity: .45; }
 </style>
-<rect width="1000" height="300" rx="14" style="fill: var(--surface)"/>
+<rect width="1000" height="340" rx="14" style="fill: var(--surface)"/>
 <text class="t" x="28" y="44">A model too big for one PC</text>
 <text class="s" x="28" y="66">gpt-oss 20B (13.8 GB) on a laptop with 7.4 GB of RAM</text>
 <line class="grid" x1="224.0" y1="88" x2="224.0" y2="194"/>
@@ -42,6 +43,8 @@
 <path class="use" d="M224.0,150 H410.0 Q414.0,150 414.0,154 V172 Q414.0,176 410.0,176 H224.0 Z"/>
 <text class="val" x="422.0" y="168">5.7  (17x)</text>
 <text class="note" x="28" y="244">Split mode wins: the hub uses it.</text>
+<text class="hw" x="28" y="268">Hub: laptop, Intel Core i3-1115G4, integrated graphics, 7.4 GB RAM, Wi-Fi (~90 Mbit/s)</text>
+<text class="hw" x="28" y="285">Helper: desktop, Intel Core i7-11700F, RTX 3060 12 GB, 15.3 GB RAM, wired</text>
 <text class="t" x="528" y="44">A model that already fits</text>
 <text class="s" x="528" y="66">30B MoE in the hub's GPU + RAM, one 2-core helper on Wi-Fi</text>
 <line class="grid" x1="724.0" y1="88" x2="724.0" y2="194"/>
@@ -64,9 +67,11 @@
 <rect class="alt" x="724.0" y="150" width="53.3" height="26"/>
 <text class="val" x="798.7" y="168">8-10</text>
 <text class="note" x="528" y="244">Split mode is slower: the hub measured it and kept Ollama.</text>
-<rect class="use" x="28" y="274" width="12" height="12" rx="3"/>
-<text class="leg" x="46" y="284">what the hub uses</text>
-<rect class="alt" x="180" y="274" width="12" height="12" rx="3"/>
-<text class="leg" x="198" y="284">the alternative it measured</text>
-<text class="leg" x="972" y="284" text-anchor="end">Measured on real hardware (ranges: 2-3 runs). Details: docs/BENCHMARKS.md</text>
+<text class="hw" x="528" y="268">Hub: the desktop (RTX 3060 12 GB, 15.3 GB RAM), wired</text>
+<text class="hw" x="528" y="285">Helper: the laptop (2 cores, no GPU lent), ~2 GB of RAM over Wi-Fi</text>
+<rect class="use" x="28" y="314" width="12" height="12" rx="3"/>
+<text class="leg" x="46" y="324">what the hub uses</text>
+<rect class="alt" x="180" y="314" width="12" height="12" rx="3"/>
+<text class="leg" x="198" y="324">the alternative it measured</text>
+<text class="leg" x="972" y="324" text-anchor="end">Measured on real hardware (ranges: 2-3 runs). Details: docs/BENCHMARKS.md</text>
 </svg>
