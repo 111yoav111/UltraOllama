@@ -149,3 +149,34 @@ async def test_cli_reports_a_busy_hub_with_exit_1(tmp_path, monkeypatch, capsys)
     assert exc.value.exit_code == 1
     err = capsys.readouterr().err
     assert "busy" in err and "Start it" not in err
+
+
+class _Feed:
+    """A socket that hands out ``chunks``, then end of stream."""
+
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+
+    def recv(self, size):
+        return self.chunks.pop(0) if self.chunks else b""
+
+
+def _reader(chunks) -> ipc.ControlClient:
+    client = ipc.ControlClient.__new__(ipc.ControlClient)
+    client._sock, client._buf = _Feed(chunks), b""
+    return client
+
+
+def test_a_reply_in_many_reads_and_the_next_one_behind_it():
+    big = json.dumps({"rows": ["x" * 1000] * 500}).encode()
+    pieces = [big[i : i + 4096] for i in range(0, len(big), 4096)]
+    client = _reader([*pieces[:-1], pieces[-1] + b'\n{"next": 1}\n'])
+    assert client._readline() == {"rows": ["x" * 1000] * 500}
+    assert client._readline() == {"next": 1}  # already read: no recv needed
+
+
+def test_an_oversized_or_cut_off_reply_is_refused():
+    with pytest.raises(ipc.NotRunning, match="oversized"):
+        _reader([b"x" * 65536] * 70)._readline()
+    with pytest.raises(ipc.NotRunning, match="closed"):
+        _reader([b'{"half": '])._readline()

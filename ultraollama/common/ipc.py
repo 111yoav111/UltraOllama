@@ -285,13 +285,19 @@ class ControlClient:
     def _readline(self) -> dict[str, Any]:
         sock = self._sock
         assert sock is not None
-        while b"\n" not in self._buf:
-            chunk = sock.recv(65536)
-            if not chunk:
-                raise NotRunning("admin connection closed")
-            self._buf += chunk
-            if len(self._buf) > 64 * MAX_MESSAGE:
-                raise NotRunning("oversized reply from admin channel")
+        if b"\n" not in self._buf:
+            # A big reply (the audit log) comes in many reads: grown in place, each read scanned once.
+            buf = bytearray(self._buf)
+            while True:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    raise NotRunning("admin connection closed")
+                buf += chunk
+                if len(buf) > 64 * MAX_MESSAGE:
+                    raise NotRunning("oversized reply from admin channel")
+                if b"\n" in chunk:
+                    break
+            self._buf = bytes(buf)
         line, _, self._buf = self._buf.partition(b"\n")
         message = _parse(line)
         if message is None:
