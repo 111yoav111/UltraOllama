@@ -1,24 +1,20 @@
 """Binary packet format of the control plane, inherited from DCP.
 
-Two packet shapes share one stream, told apart by their first byte:
-
-* ``ControlPacket`` - always 12 bytes (``!B B H Q``: type, flags, extra, node id).
-  Connection housekeeping: hello, welcome, heartbeat, status, disconnect.
-* ``TaskPacket`` - a 28-byte header (``!B B B B I Q Q H H``) followed by a
-  ``zstd(msgpack(dict))`` payload. The header can be read without touching
-  the payload, so routing decisions stay cheap.
+Every packet is a ``TaskPacket``: a 28-byte header (``!B B B B I Q Q H H``)
+followed by a ``zstd(msgpack(dict))`` payload, and each one travels inside one
+AES-GCM frame (see ``encrypt_layer.py``). The control plane sends only
+``PACKET_FLAGS.message`` packets (see ``protocol.py``); the other numbers keep
+DCP's wire values, so a DCP-era peer is recognised and refused rather than
+misread.
 
 Payloads are plain msgpack dicts - never pickled objects - so a peer can't
-make us run code by sending a crafted packet. On an encrypted session each
-packet travels inside one AES-GCM frame (see ``encrypt_layer.py``).
+make us run code by sending a crafted packet.
 
 Decoding is bounded twice, because a few hundred compressed bytes can expand
 into millions of objects: the caller caps the decompressed size (tiny before
 the peer has authenticated, see ``channel.py``), and msgpack is held to that
 size per string/array/map plus a total budget of containers, so the cost of
 decoding stays proportional to the cap rather than to what the peer claims.
-
-Phase 2 adds a protocol version and the packet types of spec Section 11.
 """
 
 from __future__ import annotations
@@ -41,6 +37,7 @@ class PACKET_FLAGS(enum.Enum):  # noqa: N801 - DCP's wire-level name, kept recog
     subtask_result = 6
     message = 7  # a control-plane message (see protocol.py)
 
+    # DCP's plaintext connection-control packets: never sent or accepted by UltraOllama.
     ctrl_hello = 10  # node connecting
     ctrl_welcome = 11  # hub accepted the node and assigns its id
     ctrl_heartbeat = 12
@@ -63,19 +60,8 @@ class STATUS_FLAGS(enum.Enum):  # noqa: N801 - wire-level name
     FAILED = 3
 
 
-class DISCONNECT_FLAGS(enum.Enum):  # noqa: N801 - wire-level name
-    clean = 0
-    timeout = 1  # heartbeats stopped
-    task_crash = 2
-    overloaded = 3  # the node is leaving because it is busy
-    unknown = 10
-
-
 TASK_HEADER_FORMAT = "!B B B B I Q Q H H"
 TASK_HEADER_SIZE = struct.calcsize(TASK_HEADER_FORMAT)
-
-CONTROL_HEADER_FORMAT = "!B B H Q"
-CONTROL_HEADER_SIZE = struct.calcsize(CONTROL_HEADER_FORMAT)
 
 ZSTD_COMPRESS_LEVEL = 3
 # A decompressed payload larger than this is refused (zstd bomb protection); callers pass smaller caps.
@@ -88,7 +74,6 @@ MIN_CONTAINERS = 64
 NO_PARENT = 0
 NO_SUBTASK = 0xFFFF
 
-CTRL_VALUES_SET = frozenset(f.value for f in PACKET_FLAGS if f.name.startswith("ctrl_"))
 TASK_VALUES_SET = frozenset(f.value for f in PACKET_FLAGS if not f.name.startswith("ctrl_"))
 
 # Wire-level packet ids; 0 is reserved for "no parent".
@@ -274,200 +259,21 @@ class TaskPacket:
         )
 
 
-class ControlPacket:
-    """Fixed 12-byte connection-control packet."""
-
-    __slots__ = ("packet_type", "packet_flags", "extra_info", "worker_id")
-
-    def __init__(self, packet_type: PACKET_FLAGS, packet_flags: int, extra_info: int, worker_id: int) -> None:
-        self.packet_type = packet_type
-        self.packet_flags = packet_flags
-        self.extra_info = extra_info
-        self.worker_id = worker_id  # the node id; DCP's field name is kept on the wire
-
-    @classmethod
-    def hello(cls) -> ControlPacket:
-        """Node -> hub: start of a connection, asking for an id."""
-        return cls(PACKET_FLAGS.ctrl_hello, 0, 0, 0)
-
-    @classmethod
-    def welcome(cls, assigned_id: int) -> ControlPacket:
-        """Hub -> node: accepted, here is your id."""
-        return cls(PACKET_FLAGS.ctrl_welcome, 0, 0, assigned_id)
-
-    @classmethod
-    def heartbeat(cls, node_id: int) -> ControlPacket:
-        return cls(PACKET_FLAGS.ctrl_heartbeat, 0, 0, node_id)
-
-    @classmethod
-    def heartbeat_ack(cls, node_id: int) -> ControlPacket:
-        return cls(PACKET_FLAGS.ctrl_heartbeat_ack, 0, 0, node_id)
-
-    @classmethod
-    def disconnect(cls, node_id: int, reason: DISCONNECT_FLAGS = DISCONNECT_FLAGS.clean) -> ControlPacket:
-        return cls(PACKET_FLAGS.ctrl_disconnect, 0, reason.value, node_id)
-
-    @classmethod
-    def status(cls, node_id: int, cpu_percent: int) -> ControlPacket:
-        """Node -> hub: current CPU load in percent (0-100)."""
-        return cls(PACKET_FLAGS.ctrl_status, max(0, min(100, int(cpu_percent))), 0, node_id)
-
-    def to_bytes(self) -> bytes:
-        return struct.pack(
-            CONTROL_HEADER_FORMAT, self.packet_type.value, self.packet_flags, self.extra_info, self.worker_id
-        )
-
-    @classmethod
-    def from_bytes(cls, data: bytes) -> ControlPacket:
-        if len(data) != CONTROL_HEADER_SIZE:
-            raise ValueError(f"a ControlPacket is exactly {CONTROL_HEADER_SIZE} bytes (got {len(data)})")
-        packet_type, packet_flags, extra_info, worker_id = struct.unpack(CONTROL_HEADER_FORMAT, data)
-        if packet_type not in CTRL_VALUES_SET:
-            raise ValueError(f"not a control packet type: {packet_type}")
-        return cls(PACKET_FLAGS(packet_type), packet_flags, extra_info, worker_id)
-
-    @property
-    def cpu_percent(self) -> int:
-        return self.packet_flags
-
-    @property
-    def disconnect_reason(self) -> DISCONNECT_FLAGS:
-        try:
-            return DISCONNECT_FLAGS(self.extra_info)
-        except ValueError:
-            return DISCONNECT_FLAGS.unknown
-
-    def __repr__(self) -> str:
-        if self.packet_type is PACKET_FLAGS.ctrl_disconnect:
-            info = f"reason={self.disconnect_reason.name}"
-        elif self.packet_type is PACKET_FLAGS.ctrl_status:
-            info = f"cpu={self.cpu_percent}"
-        else:
-            info = f"flags={self.packet_flags}, extra={self.extra_info}"
-        return f"ControlPacket(type={self.packet_type.name}, id={self.worker_id}, {info})"
-
-
-Packet = ControlPacket | TaskPacket
-
-
-# ----- builders ------------------------------------------------------------------------
-
-
-def build_task_packet(payload: dict[str, Any], priority: int = 1, kind: PayloadKind = PayloadKind.generic) -> bytes:
-    """Hub -> node: a request."""
-    return TaskPacket.from_payload(payload, PACKET_FLAGS.task_request, kind=kind, priority=priority).to_bytes()
-
-
-def build_subtask_packet(
-    payload: dict[str, Any],
-    parent_id: int,
-    subtask_index: int,
-    total_subtasks: int,
-    priority: int = 1,
-    kind: PayloadKind = PayloadKind.generic,
-) -> bytes:
-    """Hub -> node: one part of a larger request."""
-    return TaskPacket.from_payload(
-        payload,
-        PACKET_FLAGS.subtask_request,
-        kind=kind,
-        priority=priority,
-        parent_id=parent_id,
-        subtask_index=subtask_index,
-        total_subtasks=total_subtasks,
-    ).to_bytes()
-
-
-def build_result_packet(
-    payload: dict[str, Any],
-    request_id: int,
-    status: STATUS_FLAGS = STATUS_FLAGS.DONE,
-    subtask_index: int | None = None,
-    kind: PayloadKind = PayloadKind.generic,
-) -> bytes:
-    """Node -> hub: the answer to the (sub)task request with wire id ``request_id``.
-
-    The request id travels in the ``parent_id`` header field, so the hub can
-    match a result to its request without opening the payload.
-    """
-    packet_type = PACKET_FLAGS.subtask_result if subtask_index is not None else PACKET_FLAGS.task_result
-    return TaskPacket.from_payload(
-        payload, packet_type, kind=kind, status=status, parent_id=request_id, subtask_index=subtask_index
-    ).to_bytes()
-
-
-def build_hello() -> bytes:
-    return ControlPacket.hello().to_bytes()
-
-
-def build_welcome(node_id: int) -> bytes:
-    return ControlPacket.welcome(node_id).to_bytes()
-
-
-def build_heartbeat(node_id: int) -> bytes:
-    return ControlPacket.heartbeat(node_id).to_bytes()
-
-
-def build_heartbeat_ack(node_id: int) -> bytes:
-    return ControlPacket.heartbeat_ack(node_id).to_bytes()
-
-
-def build_disconnect(node_id: int, reason: DISCONNECT_FLAGS = DISCONNECT_FLAGS.clean) -> bytes:
-    return ControlPacket.disconnect(node_id, reason).to_bytes()
-
-
-def build_status(node_id: int, cpu_percent: int) -> bytes:
-    return ControlPacket.status(node_id, cpu_percent).to_bytes()
+Packet = TaskPacket
 
 
 # ----- parsing -------------------------------------------------------------------------
 
 
 def parse_packet(data: bytes) -> Packet:
-    """Parse exactly one complete packet (e.g. the plaintext of one encrypted frame)."""
-    packets = parse_packets(data)
-    if len(packets) != 1:
-        raise ValueError(f"expected one packet, found {len(packets)}")
-    return packets[0]
-
-
-def parse_packets(data: bytes) -> list[Packet]:
-    """Split a byte buffer into packets. Raises ``ValueError`` on anything malformed."""
-    packets: list[Packet] = []
-    cursor = 0
-    while cursor < len(data):
-        flag = data[cursor]
-        if flag in CTRL_VALUES_SET:
-            end = cursor + CONTROL_HEADER_SIZE
-            if len(data) < end:
-                raise ValueError(f"truncated ControlPacket at byte {cursor}")
-            packets.append(ControlPacket.from_bytes(data[cursor:end]))
-        elif flag in TASK_VALUES_SET:
-            if len(data) - cursor < TASK_HEADER_SIZE:
-                raise ValueError(f"truncated TaskPacket header at byte {cursor}")
-            payload_size = struct.unpack("!I", data[cursor + 4 : cursor + 8])[0]
-            end = cursor + TASK_HEADER_SIZE + payload_size
-            if len(data) < end:
-                raise ValueError(f"truncated TaskPacket payload at byte {cursor}")
-            packets.append(TaskPacket.from_bytes(data[cursor:end]))
-        else:
-            raise ValueError(f"unknown packet flag 0x{flag:02X} at byte {cursor}")
-        cursor = end
-    return packets
-
-
-def read_header(data: bytes) -> dict[str, Any]:
-    """Decode only a TaskPacket's header (no decompression)."""
-    pkt = TaskPacket.from_bytes(data)
-    return {
-        "packet_type": pkt.packet_type,
-        "kind": pkt.kind,
-        "status": pkt.status,
-        "priority": pkt.priority,
-        "task_id": pkt.task_id,
-        "parent_id": pkt.parent_id,
-        "subtask_index": pkt.subtask_index,
-        "total_subtasks": pkt.total_subtasks,
-        "payload_size": pkt.payload_size,
-        "is_subtask": pkt.is_subtask,
-    }
+    """Parse exactly one complete packet (the plaintext of one encrypted frame). ``ValueError`` if malformed."""
+    if not data:
+        raise ValueError("empty packet")
+    if data[0] not in TASK_VALUES_SET:
+        raise ValueError(f"unknown packet flag 0x{data[0]:02X}")
+    if len(data) < TASK_HEADER_SIZE:
+        raise ValueError("truncated TaskPacket header")
+    payload_size = struct.unpack("!I", data[4:8])[0]
+    if len(data) != TASK_HEADER_SIZE + payload_size:
+        raise ValueError(f"expected one packet of {TASK_HEADER_SIZE + payload_size} bytes, got {len(data)}")
+    return TaskPacket.from_bytes(data)

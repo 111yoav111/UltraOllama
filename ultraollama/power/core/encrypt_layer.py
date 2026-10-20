@@ -34,8 +34,9 @@ agent that meets a protocol-1 hub (a bare PEM key) stops with
 ``HandshakeVersionError`` before sending anything.
 
 The plain handshake trusts whatever key the server sends, so on its own it can
-be man-in-the-middled. Phase 2 pins the hub key's fingerprint on the agent
-(trust on first use, like SSH ``known_hosts``) using ``public_key_fingerprint``.
+be man-in-the-middled, so the agent pins the hub key's fingerprint
+(``agent/pinning.py``: from a pairing code or link, or trust on first use like
+SSH ``known_hosts``) using ``public_key_fingerprint``.
 """
 
 from __future__ import annotations
@@ -284,29 +285,3 @@ class SessionCrypto:
         except asyncio.IncompleteReadError:
             raise CryptoError("connection closed inside a frame") from None
         return self.decrypt(frame)
-
-    async def encrypt_to_writer(self, writer: asyncio.StreamWriter, lock: asyncio.Lock, plaintext: bytes) -> None:
-        """Encrypt and write one frame; ``lock`` keeps frames whole and in counter order."""
-        async with lock:
-            writer.write(self.encrypt(plaintext))
-            await writer.drain()
-
-
-# ----- token exchange -------------------------------------------------------------------
-
-
-async def send_token(writer: asyncio.StreamWriter, token: str, crypto: SessionCrypto) -> None:
-    """Node -> hub: the shared token, inside an encrypted frame."""
-    writer.write(crypto.encrypt(token.encode("utf-8")))
-    await writer.drain()
-
-
-async def receive_token(reader: asyncio.StreamReader, crypto: SessionCrypto) -> str:
-    """Hub side: read the node's token."""
-    plain = await crypto.decrypt_from_reader(reader)
-    if plain is None:
-        raise CryptoError("connection closed before the token arrived")
-    try:
-        return plain.decode("utf-8")
-    except UnicodeDecodeError:
-        raise CryptoError("token is not valid UTF-8") from None

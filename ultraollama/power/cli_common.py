@@ -75,17 +75,15 @@ def call(config_dir: Path, cmd: str, *, name: str = "run", timeout: float = 10.0
     """Run an admin command on the running hub (``name="run"``) or agent (``"agent-run"``)."""
     from .admin.ipc import AdminError, ControlClient, NotRunning
 
-    what = "hub" if name == "run" else "agent"
+    start = "uo serve" if name == "run" else "uo agent"
     try:
         with ControlClient(config_dir, timeout=timeout, name=name) as client:
             return client.call(cmd, **args)
     except NotRunning as exc:
-        message = str(exc).replace("the UltraOllama hub", f"the UltraOllama {what}")
-        typer.secho(f"{message}. Start it with `ollamapower {what}`.", fg=typer.colors.RED, err=True)
+        typer.secho(f"{exc}. Start it with `{start}`.", fg=typer.colors.RED, err=True)
         raise typer.Exit(3) from None
     except AdminError as exc:
-        message = str(exc).replace("the UltraOllama hub", f"the UltraOllama {what}")
-        typer.secho(f"Error: {message}", fg=typer.colors.RED, err=True)
+        typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from None
 
 

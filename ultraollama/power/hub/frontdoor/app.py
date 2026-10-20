@@ -12,7 +12,8 @@ the request as before.
   ``/v1/embeddings``): the body is read (to learn the model), then the request
   waits in the priority queue for one of ``hub.max_concurrency`` slots and is
   streamed through. ``X-OllamaPower-Priority: critical|high|normal|low`` sets
-  its priority (OllamaGate will set it per device later).
+  the priority of this PC's own clients; a paired device's comes from its
+  limits (the gate passes it in-process, see ``common/inproc.py``).
 * **``GET /api/ps``**: Ollama's answer plus the running split model, with an
   ``ollamapower`` field per model (engine, nodes) that normal clients ignore.
 * **Everything else** under ``/``, ``/api/*`` and ``/v1/*`` (tags, show, pull,

@@ -1,22 +1,27 @@
 # Style notes
 
-How OllamaPower is written, learned from the owner's two existing projects:
-[OllamaGate](https://github.com/111yoav111/OllamaGate) (the sister project,
-which wins every *style* question) and
-[DCP](https://github.com/111yoav111/Dynamic-Compute-Power) (the code we
-inherit). On *behaviour or architecture* the OllamaPower spec wins. If a case
-isn't covered here, copy what OllamaGate does.
+How UltraOllama is written. These notes started in OllamaPower, learned from
+[OllamaGate](https://github.com/111yoav111/OllamaGate) (which won every *style*
+question) and [DCP](https://github.com/111yoav111/Dynamic-Compute-Power) (the
+code it inherited); both projects now live here, so they describe all of it.
+If a case isn't covered, copy what the nearest code does.
 
 ## Project layout
 
-- One installable package, `ollamapower/`, with a `pyproject.toml`
-  (setuptools, `requires-python = ">=3.11"`, MIT) and a console script
-  `ollamapower = "ollamapower.__main__:main"`. No `src/` folder and no
-  `sys.path` tricks (DCP had both; they go away).
-- Sub-packages by responsibility, short lower-case module names:
-  `admin/`, `server/`, `tui/` in OllamaGate; here `core/`, `scheduling/`,
-  `hub/`, `agent/`, `llamacpp/`, `ollama/`. Top-level single-purpose modules
-  (`config.py`, `state.py`, `doctor.py`, `textsafe.py`) sit next to them.
+- One installable package, `ultraollama/`, with a `pyproject.toml`
+  (setuptools, `requires-python = ">=3.11"`, MIT) and the console scripts
+  `ultraollama` and `uo` (`ultraollama.__main__:main`), plus the aliases
+  `ollamagate` and `ollamapower`. No `src/` folder and no `sys.path` tricks.
+- Three parts: `ultraollama/gate/` (the internet-facing door: `admin/`,
+  `server/`, `tui/`, `web/`), `ultraollama/power/` (the hub and the helper
+  agent: `core/`, `scheduling/`, `hub/`, `agent/`, `llamacpp/`, `ollama/`),
+  and `ultraollama/common/` for what both use (the proxy, bans, rate limits,
+  the admin channel, doctor, text safety, model names). Code used by both goes
+  in `common/`, never in one part imported by the other.
+- At the top: `config.py` (the one config), `serve.py`, `pool_tui.py`,
+  `identities.py`, `easy.py` (the `uo` shortcuts), `migrate.py`. The repo-root
+  `ollamagate/` and `ollamapower/` packages only keep `python -m ollamagate`
+  working.
 - Non-Python package data (the TUI `.tcss`) lives next to the code that uses it
   and is listed in `[tool.setuptools.package-data]`; CI checks the built wheel
   really contains it.
@@ -31,11 +36,11 @@ isn't covered here, copy what OllamaGate does.
 | Classes | nouns, CapWords; enums inherit `str, enum.Enum` when they are shown or serialised | `PriorityGate`, `DeviceStatus`, `ActiveStream` |
 | Functions | verbs, snake_case; private helpers prefixed `_` | `load_config`, `check_ollama_binding`, `_private_dir` |
 | Constants | UPPER_CASE at module top, with a comment saying *why* the value | `REFRESH_INTERVAL = 1.0  # redraws share the proxy's event loop; keep them rare` |
-| Loggers | `logging.getLogger("ollamapower.<area>")` | `ollamagate.proxy`, `ollamagate.admin` |
-| CLI | `ollamapower <noun> <verb>` sub-apps, `--kebab-case` flags | `devices list`, `bans add`, `--no-tui`, `--dry-run` |
-| Config keys | `[section]` + snake_case key; env override `OLLAMAPOWER_<SECTION>__<KEY>` | `server.max_upstream_concurrency`, `OLLAMAGATE_SERVER__PORT` |
+| Loggers | code in `gate/` and `power/` keeps its old names, so existing log filters keep working; `common/` and the top-level modules use `ultraollama.<area>` | `ollamagate.proxy`, `ollamapower.hub`, `ultraollama.proxy` |
+| CLI | `ultraollama <noun> <verb>` sub-apps (and `uo`), `--kebab-case` flags; everyday tasks get a one-word top-level command | `uo devices list`, `uo gate bans add`, `uo pair`, `--no-tui` |
+| Config keys | `[section]` + snake_case key; env override `ULTRAOLLAMA_<SECTION>__<KEY>` (the old prefixes are still read) | `gate.max_upstream_concurrency`, `ULTRAOLLAMA_GATE__PORT` |
 | Admin IPC commands | dotted `noun.verb` strings | `devices.list`, `pairing.open`, `lockdown.set` |
-| Tests | `tests/test_<area>.py`; later-added review fixes in `test_council_p<N>.py` | `test_policy.py`, `test_council_p2.py` |
+| Tests | `tests/<part>/test_<area>.py` (`gate/`, `power/`, `common/`), and `tests/test_<area>.py` for what spans parts | `tests/gate/test_policy.py`, `tests/test_pool_access.py` |
 
 DCP's names (`master`, `worker`, `ctrl_*`, `PACKET_FLAGS`) are translated to the
 spec's glossary: master → **hub**, worker → **node / helper / agent**. Wire-level
@@ -54,8 +59,8 @@ recognisable.
   is subtle. Comments are sparse and say *why*
   (`# Bind now, so "address in use" is reported before any TUI takes over`).
   DCP's chatty comments are rewritten in this tone when code is ported.
-- Line length ~120. ruff enforces formatting-level rules (OllamaGate has
-  no linter in CI; the spec adds ruff).
+- Line length 120. `ruff check .` and `ruff format --check .` must pass (CI
+  runs both).
 - Errors: one small exception class per concern (`ConfigError`, `AdminError`,
   `NotRunning`), raised with a message that tells the owner how to fix it.
   Broad `except Exception` only at process boundaries, always with

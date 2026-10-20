@@ -19,8 +19,8 @@ from .ipc import AdminError
 
 MAX_CTX = 1 << 20
 
-# Estimated overhead over the model file when deciding whether it fits in VRAM
-# (KV cache and buffers). Phase 5 replaces this with a real estimate from GGUF metadata.
+# Estimated overhead over the model file when deciding whether it fits in VRAM (KV cache and
+# buffers), for the rough "fits" column only; the planner uses the GGUF-based estimate.
 FIT_MARGIN = 1.2
 
 

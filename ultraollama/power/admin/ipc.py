@@ -29,7 +29,7 @@ class ControlClient(_ipc.ControlClient):
     """Synchronous client used by the CLI."""
 
     def __init__(self, config_dir: Path, timeout: float = 10.0, name: str = "run") -> None:
-        super().__init__(config_dir, timeout, name=name, label=LABEL)
+        super().__init__(config_dir, timeout, name=name, label=LABEL if name == "run" else "the UltraOllama helper")
 
 
 async def start_control_server(config_dir: Path, handler: Handler, name: str = "run") -> ControlServer:

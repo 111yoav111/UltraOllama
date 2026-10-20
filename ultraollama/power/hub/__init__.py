@@ -1,1 +1,1 @@
-"""The Hub: front door, request queue and (later) planner, engines and control plane."""
+"""The hub: the front door, the queue, the planner, split mode and the helpers' control plane."""

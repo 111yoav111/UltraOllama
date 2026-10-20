@@ -19,10 +19,6 @@ TOKEN_BYTES = 32  # 256 bits
 MIN_TOKEN_CHARS = 32
 
 
-class TokenError(ValueError):
-    """The configured token is missing or too weak."""
-
-
 def new_token() -> str:
     """A fresh token, e.g. for ``ultraollama power init``."""
     return TOKEN_PREFIX + secrets.token_urlsafe(TOKEN_BYTES)
@@ -35,16 +31,6 @@ def token_weakness(token: str | None) -> str | None:
     if len(token) < MIN_TOKEN_CHARS:
         return f"is too short (at least {MIN_TOKEN_CHARS} characters)"
     return None
-
-
-def validate_token(token: str | None) -> str:
-    """Return ``token`` if it is strong enough to use, else raise ``TokenError``."""
-    weakness = token_weakness(token)
-    if not token:
-        raise TokenError(f"{TOKEN_ENV} is not set; run `ultraollama power init` to create one")
-    if weakness:
-        raise TokenError(f"{TOKEN_ENV} {weakness}; run `ultraollama power init`")
-    return token
 
 
 def check_token(given: str | None, expected: str | None) -> bool:

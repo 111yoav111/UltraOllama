@@ -230,7 +230,7 @@ def run_doctor(config_path: Path | None) -> int:
     findings = power_doc.run_all(config)
     if config.gate.enabled:
         seen = {f.title for f in findings}
-        findings += [f for f in gate_doc.run_all(config, config_path) if f.title not in seen]
+        findings += [f for f in gate_doc.run_all(config, config_path, with_hub=True) if f.title not in seen]
     return report(findings)
 
 

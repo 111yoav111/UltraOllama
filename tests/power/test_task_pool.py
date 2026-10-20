@@ -6,7 +6,7 @@ import heapq
 
 import pytest
 
-from ultraollama.power.scheduling.task_pool import MAX_SKIPS, TaskPool, TaskPriority, TaskRecord, TaskStatus
+from ultraollama.power.scheduling.task_pool import MAX_SKIPS, TaskPool, TaskPriority, TaskRecord
 
 
 def test_heap_serves_critical_first():
@@ -47,36 +47,11 @@ def test_skips_lead_to_forced_dispatch():
     assert pool.note_skipped([record]) == [record]
 
 
-def test_fail_requeues_until_retries_run_out():
-    pool = TaskPool()
-    record = pool.submit("job", max_retries=2)
-    assert pool.take(record)
-    for _ in range(2):
-        assert pool.fail(record, "crash")
-        assert record.status is TaskStatus.REQUEUED
-        assert pool.take(record)
-    assert not pool.fail(record, "crash")
-    assert record.status is TaskStatus.FAILED
-    assert record.task_id not in pool.records
-    assert len(pool) == 0
-
-
 def test_take_twice():
     pool = TaskPool()
     record = pool.submit("job")
     assert pool.take(record)
     assert not pool.take(record)
-
-
-def test_complete_forgets_the_record():
-    pool = TaskPool()
-    record = pool.submit("job")
-    pool.take(record)
-    pool.assign(record, "node-1")
-    pool.complete(record, result=42)
-    assert record.status is TaskStatus.DONE and record.result == 42
-    assert record.task_id not in pool.records
-    assert record.elapsed is not None
 
 
 def test_snapshot():
@@ -90,17 +65,8 @@ def test_push_is_idempotent():
     pool = TaskPool()
     record = pool.submit("job")
     pool.push(record)
-    pool.requeue(record)
+    pool.push(record)
     assert len(pool) == 1
-
-
-def test_requeue_resets_skips():
-    pool = TaskPool()
-    record = pool.submit("job")
-    pool.note_skipped([record] * (MAX_SKIPS - 1))
-    pool.take(record)
-    pool.requeue(record)
-    assert record.skipped_count == 0
 
 
 @pytest.mark.parametrize("bad", [0, 5, -1])

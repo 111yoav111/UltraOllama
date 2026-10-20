@@ -1,8 +1,8 @@
 """The running hub's live state and its one snapshot.
 
 Everything that shows the hub's state - ``GET /ollamapower/status``, the CLI
-over the admin channel, the TUI from Phase 2 and later OllamaGate - reads the
-same ``Hub.get_snapshot()`` dict (DCP's pattern). All of it runs on one event
+over the admin channel, the TUIs - reads the same ``Hub.get_snapshot()`` dict
+(DCP's pattern). All of it runs on one event
 loop, so plain method calls are atomic with respect to each other.
 
 Nothing here is persisted; ``state.json`` (via ``StateStore``) is for nodes,

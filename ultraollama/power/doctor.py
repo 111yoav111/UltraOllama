@@ -392,7 +392,7 @@ def check_llamacpp(config: Config, vendors: list[str] | None = None) -> list[Fin
 
 def check_user() -> list[Finding]:
     if hasattr(os, "geteuid") and os.geteuid() == 0:
-        return [Finding("warn", "Running as root", "Run OllamaPower as your normal user.")]
+        return [Finding("warn", "Running as root", "Run UltraOllama as your normal user.")]
     return []
 
 

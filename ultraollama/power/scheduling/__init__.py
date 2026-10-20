@@ -1,1 +1,1 @@
-"""Request queue and load balancer inherited from DCP."""
+"""The hub's priority queue, from DCP."""

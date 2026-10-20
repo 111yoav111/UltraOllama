@@ -144,7 +144,10 @@ def test_doctor_checks_the_gate_too_when_it_is_on_without_repeating_itself(home,
     monkeypatch.setattr(
         gate_doc,
         "run_all",
-        lambda config, path: [Finding("ok", "Ollama is local", ""), Finding("error", "TLS key readable", "chmod")],
+        lambda config, path, with_hub=False: [
+            Finding("ok", "Ollama is local", ""),
+            Finding("error", "TLS key readable" if with_hub else "with_hub not passed", "chmod"),
+        ],
     )
     result = run("doctor")
     assert result.exit_code == 0 and result.output.count("Ollama is local") == 1 and "TLS" not in result.output

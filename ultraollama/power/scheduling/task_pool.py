@@ -1,13 +1,13 @@
 """The priority queue, extracted from DCP's load balancer.
 
 Records are ordered by priority, then by enqueue time, so the queue is FIFO
-within a priority level. The dispatcher looks at the first few records; a
-record that can't be placed is *skipped*, and after ``MAX_SKIPS`` skips it is
-force-dispatched to any available target so a demanding request can't starve.
-A failed record is requeued up to ``max_retries`` times.
+within a priority level. ``RequestGate`` (``request_queue.py``) looks at the
+first few records; one that keeps being overtaken is *skipped*, and after
+``MAX_SKIPS`` skips it goes next, so low-priority work is delayed, never starved.
 
-Priorities map onto the ``X-OllamaPower-Priority`` header that OllamaGate will
-set later: ``critical | high | normal | low``.
+Priorities are ``critical | high | normal | low``: from the
+``X-OllamaPower-Priority`` header for this PC's clients, from a paired
+device's limits for the gate's.
 
 All methods are synchronous: callers share one event loop, so each call is
 atomic with respect to the others.
@@ -150,37 +150,6 @@ class TaskPool:
             if record.skipped_count >= self.max_skips:
                 due.append(record)
         return due
-
-    def assign(self, record: TaskRecord, node_id: str) -> None:
-        record.status = TaskStatus.ASSIGNED
-        record.assigned_node = node_id
-        record.started_at = time.monotonic()
-
-    def requeue(self, record: TaskRecord) -> None:
-        """Put a record back after a failed *send* (not counted as a retry)."""
-        record.status = TaskStatus.REQUEUED
-        record.assigned_node = None
-        record.started_at = None
-        record.skipped_count = 0
-        self.push(record)
-
-    def fail(self, record: TaskRecord, error: str) -> bool:
-        """Record a failed attempt. Requeues and returns True while retries remain."""
-        record.error = error
-        record.retries += 1
-        if record.retries <= record.max_retries:
-            self.requeue(record)
-            return True
-        record.status = TaskStatus.FAILED
-        record.finished_at = time.monotonic()
-        self.records.pop(record.task_id, None)
-        return False
-
-    def complete(self, record: TaskRecord, result: Any = None) -> None:
-        record.status = TaskStatus.DONE
-        record.result = result
-        record.finished_at = time.monotonic()
-        self.records.pop(record.task_id, None)
 
     def snapshot(self) -> list[dict[str, Any]]:
         return [

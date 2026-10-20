@@ -1,8 +1,9 @@
 """``state.json``: the hub's only persistent state (spec Section 16).
 
-Nodes seen, benchmark results and chosen plans (keyed by model name) live in one small JSON file.
-**Nothing else reads or writes it** - keeping all access here makes a later
-move into OllamaGate's database a contained job.
+Nodes seen, paired helpers' token hashes, benchmark results and plans (keyed by
+the model's canonical name) live in one small JSON file. ``hub/plans.py`` and
+``hub/helper_pairing.py`` keep their own parts of ``data``; everything is
+written through this store.
 
 * Writes are atomic (temp file, ``fsync``, ``os.replace``) and owner-only.
 * Before each write the previous good file is kept as ``state.json.bak``; if

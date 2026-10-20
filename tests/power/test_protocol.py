@@ -108,10 +108,11 @@ def test_version_compatibility():
 
 
 def test_non_message_packet_is_refused():
-    from ultraollama.power.core.packets import build_task_packet
+    from ultraollama.power.core.packets import PACKET_FLAGS, TaskPacket
 
+    raw = TaskPacket.from_payload({"type": "rpc_stop", "session_id": "session-1"}, PACKET_FLAGS.task_request)
     with pytest.raises(p.ProtocolError):
-        p.decode(parse_packet(build_task_packet({"type": "rpc_stop", "session_id": "session-1"})), "hub")
+        p.decode(parse_packet(raw.to_bytes()), "hub")
 
 
 async def test_channel_round_trip_and_eof():

@@ -46,13 +46,13 @@ def _owner_only(path: Path) -> bool:
     return not (mode & (stat.S_IRWXG | stat.S_IRWXO))
 
 
-def check_files(config: Config, config_file: Path | None = None) -> list[Finding]:
+def check_files(config: Config, config_file: Path | None = None, check_root: bool = True) -> list[Finding]:
     """``config_file``: the config actually in use (default: config.toml in the config dir)."""
     findings = []
     for path in (config_file or config.config_dir / "config.toml", config.config_dir / "tls" / "key.pem"):
         if path.exists() and not _owner_only(path):
             findings.append(Finding("warn", f"{path} is readable by other users", f"chmod 600 {path}"))
-    if hasattr(os, "geteuid") and os.geteuid() == 0:
+    if check_root and hasattr(os, "geteuid") and os.geteuid() == 0:
         findings.append(Finding("error", "Running as root", "Run UltraOllama as a normal user."))
     return findings
 
@@ -86,7 +86,7 @@ def check_ollama_running(config: Config) -> list[Finding]:
         r = httpx.get(url.rstrip("/") + "/api/version", timeout=3, trust_env=False)
         version = r.json().get("version", "?")
     except (httpx.HTTPError, ValueError, AttributeError):
-        fix = "Start the hub (ultraollama power hub) or Ollama (ollama serve), or set gate.upstream."
+        fix = "Start UltraOllama (uo serve) or Ollama (ollama serve), or set gate.upstream."
         return [Finding("error", f"Ollama is not answering at {url}", fix)]
     return [Finding("ok", f"Ollama {version} is running at {url}")]
 
@@ -212,13 +212,15 @@ def check_geoip(config: Config) -> list[Finding]:
     return [Finding("ok", f"GeoIP database loaded ({meta.database_type}, {age_days:.0f} days old)")]
 
 
-def run_all(config: Config, config_file: Path | None = None) -> list[Finding]:
+def run_all(config: Config, config_file: Path | None = None, with_hub: bool = False) -> list[Finding]:
+    """Every check. ``with_hub``: the hub's doctor runs too (``uo doctor``) and already checks Ollama's
+    port, whether it answers and running as root, so those aren't repeated (with other words)."""
+    shared = [] if with_hub else check_ollama_running(config) + check_ollama_binding(config)
     return (
-        check_ollama_running(config)
-        + check_ollama_binding(config)
+        shared
         + check_tls(config)
         + check_network_mode(config)
-        + check_files(config, config_file)
+        + check_files(config, config_file, check_root=not with_hub)
         + check_config(config)
         + check_geoip(config)
     )
