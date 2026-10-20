@@ -66,6 +66,11 @@ def reachable_on(addresses: list[str], port: int, timeout: float = 0.5) -> list[
 COLORS = {"ok": typer.colors.GREEN, "warn": typer.colors.YELLOW, "error": typer.colors.RED}
 
 
+def reachable_on_lan(port: int, timeout: float = 0.5) -> list[str]:
+    """The non-loopback addresses on which something accepts connections on ``port``."""
+    return reachable_on(local_ip_addresses(), port, timeout)
+
+
 def report(findings: list[Finding]) -> int:
     """Print the findings; returns the exit code (1 if any is an error)."""
     worst = "ok"

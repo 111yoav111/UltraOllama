@@ -9,14 +9,8 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..common.doctor import Finding, local_ip_addresses, reachable_on
+from ..common.doctor import Finding, reachable_on_lan
 from .config import Config, is_loopback_host
-
-
-def ollama_exposed_on(port: int, timeout: float = 0.5) -> list[str]:
-    """Return the non-loopback addresses on which something accepts connections on ``port``."""
-    return reachable_on(local_ip_addresses(), port, timeout)
-
 
 OLLAMA_FIX = "Bind Ollama to loopback: set OLLAMA_HOST=127.0.0.1 and restart Ollama."
 
@@ -31,7 +25,7 @@ def check_ollama_binding(config: Config) -> list[Finding]:
     # Where the gate forwards (the hub's front door, or Ollama itself without a hub) and the real Ollama.
     ports = sorted({urlsplit(url).port or 11434 for url in (config.gate_upstream, config.ollama.url)})
     for port in ports:
-        exposed = ollama_exposed_on(port)
+        exposed = reachable_on_lan(port)
         if exposed:
             findings.append(Finding("error", f"Ollama port {port} is reachable on {', '.join(exposed)}", OLLAMA_FIX))
     if not findings:

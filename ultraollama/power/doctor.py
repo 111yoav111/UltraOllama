@@ -18,17 +18,12 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from ..common.doctor import Finding, local_ip_addresses, reachable_on
+from ..common.doctor import Finding, reachable_on_lan
 from .config import Config, is_loopback_host
 from .core.auth import TOKEN_ENV
 from .files import load_token, token_fix, token_problem
 
 PROBE_TIMEOUT = 2.0
-
-
-def reachable_on_lan(port: int, timeout: float = 0.5) -> list[str]:
-    """The non-loopback addresses on which something accepts connections on ``port``."""
-    return reachable_on(local_ip_addresses(), port, timeout)
 
 
 def who_answers(base_url: str) -> str:

@@ -5,6 +5,7 @@ import sys
 
 import pytest
 
+from ultraollama.common import doctor as common_doctor
 from ultraollama.power import doctor
 from ultraollama.power.core.auth import new_token
 from ultraollama.power.files import write_token
@@ -53,16 +54,16 @@ def test_nothing_running(make_config):
 def test_lan_exposure_is_an_error(fake_ollama, make_config, monkeypatch):
     upstream, _ = fake_ollama
     cfg = make_config(upstream.url)
-    monkeypatch.setattr(doctor, "local_ip_addresses", lambda: ["127.0.0.1"])  # pretend loopback is the LAN
+    monkeypatch.setattr(common_doctor, "local_ip_addresses", lambda: ["127.0.0.1"])  # pretend loopback is the LAN
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     assert doctor.check_exposure(cfg)[0].level == "error"
-    monkeypatch.setattr(doctor, "local_ip_addresses", lambda: [])
+    monkeypatch.setattr(common_doctor, "local_ip_addresses", lambda: [])
     assert doctor.check_exposure(cfg)[0].level == "ok"
 
 
 def test_ollama_host_env_on_all_interfaces(make_config, monkeypatch):
     monkeypatch.setenv("OLLAMA_HOST", "0.0.0.0:11435")
-    monkeypatch.setattr(doctor, "local_ip_addresses", lambda: [])
+    monkeypatch.setattr(common_doctor, "local_ip_addresses", lambda: [])
     cfg = make_config(f"http://127.0.0.1:{free_port()}")
     finding = doctor.check_exposure(cfg)[0]
     assert finding.level == "error"
@@ -144,14 +145,14 @@ def test_malformed_ollama_host_is_a_failed_check_not_a_crash(make_config, monkey
     with pytest.raises(ValueError):
         doctor.parse_ollama_host(value)
     monkeypatch.setenv("OLLAMA_HOST", value)
-    monkeypatch.setattr(doctor, "local_ip_addresses", lambda: [])
+    monkeypatch.setattr(common_doctor, "local_ip_addresses", lambda: [])
     finding = doctor.check_exposure(make_config(f"http://127.0.0.1:{free_port()}"))[0]
     assert finding.level == "error" and "not a valid address" in finding.title and "OLLAMA_HOST=" in finding.fix
 
 
 def test_ollama_host_without_a_host_means_all_interfaces(make_config, monkeypatch):
     monkeypatch.setenv("OLLAMA_HOST", ":11435")
-    monkeypatch.setattr(doctor, "local_ip_addresses", lambda: [])
+    monkeypatch.setattr(common_doctor, "local_ip_addresses", lambda: [])
     finding = doctor.check_exposure(make_config(f"http://127.0.0.1:{free_port()}"))[0]
     assert finding.level == "error" and "all interfaces" in finding.title
 
@@ -229,7 +230,7 @@ def test_a_crashing_check_is_reported_not_raised(make_config, monkeypatch):
 
     monkeypatch.setattr(doctor, "check_ports", boom)
     monkeypatch.setattr(doctor, "check_llamacpp", lambda config: [])
-    monkeypatch.setattr(doctor, "local_ip_addresses", lambda: [])
+    monkeypatch.setattr(common_doctor, "local_ip_addresses", lambda: [])
     findings = doctor.run_all(make_config("http://127.0.0.1:11435"))
     assert findings[0].level == "error" and "ports check failed" in findings[0].title and "kaputt" in findings[0].title
     assert len(findings) > 1
