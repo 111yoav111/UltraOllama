@@ -10,7 +10,7 @@ import httpx
 from ultraollama.gate.server import auth
 from ultraollama.power.hub.frontdoor.app import device_pool_view
 
-from .power.conftest import wait_for
+from .helpers import wait_for
 from .test_pool_access import chat, pool  # noqa: F401 - fixture
 
 

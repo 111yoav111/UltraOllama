@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from .power.conftest import ThreadedServer, free_port, wait_for
+from .helpers import ThreadedServer, free_port, wait_for
 from .power.fake_ollama import make_fake_ollama
 
 

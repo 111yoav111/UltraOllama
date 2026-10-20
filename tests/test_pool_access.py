@@ -28,7 +28,7 @@ from ultraollama.power.hub.frontdoor.server import build_server as build_hub_ser
 from ultraollama.power.hub.runtime import Hub
 from ultraollama.power.scheduling.task_pool import TaskPriority
 
-from .power.conftest import ThreadedServer, free_port, wait_for
+from .helpers import ThreadedServer, free_port, wait_for
 from .power.fake_ollama import make_fake_ollama
 
 TOKEN_HEADER = "Authorization"

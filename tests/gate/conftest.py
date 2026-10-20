@@ -1,15 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-import socket
-import threading
-import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
 import httpx
 import pytest
-import uvicorn
 
 from ultraollama.gate.config import Config
 from ultraollama.gate.server import auth
@@ -17,45 +13,15 @@ from ultraollama.gate.server.app import create_app
 from ultraollama.gate.server.runner import build_server
 from ultraollama.gate.state import Device, DeviceLimits, State
 
+from .. import helpers
 from .fake_ollama import Recorder, make_fake_ollama
 
 
-class ThreadedServer:
-    """Run an ASGI app under a real uvicorn server in a background thread."""
+class ThreadedServer(helpers.ThreadedServer):
+    """The shared one, as the gate serves: no proxy headers trusted, no Server header."""
 
-    def __init__(
-        self, app: Any = None, ssl_context: Any = None, server: uvicorn.Server | None = None, **kwargs: Any
-    ) -> None:
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.bind(("127.0.0.1", 0))
-        self.port = self.sock.getsockname()[1]
-        if server is None:
-            config = uvicorn.Config(
-                app, log_level="warning", lifespan="on", proxy_headers=False, server_header=False, **kwargs
-            )
-            config.load()
-            if ssl_context is not None:
-                config.ssl = ssl_context
-            server = uvicorn.Server(config)
-        self.server = server
-        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.sock]}, daemon=True)
-
-    def start(self) -> ThreadedServer:
-        self.thread.start()
-        deadline = time.time() + 10
-        while not self.server.started:
-            if time.time() > deadline or not self.thread.is_alive():
-                raise RuntimeError("server failed to start")
-            time.sleep(0.01)
-        return self
-
-    def stop(self) -> None:
-        self.server.should_exit = True
-        self.thread.join(timeout=10)
-
-    @property
-    def url(self) -> str:
-        return f"http://127.0.0.1:{self.port}"
+    def __init__(self, app: Any = None, ssl_context: Any = None, server: Any = None, **options: Any) -> None:
+        super().__init__(app, ssl_context, server, **{"proxy_headers": False, "server_header": False, **options})
 
 
 @dataclass

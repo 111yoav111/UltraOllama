@@ -1,15 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-import socket
-import threading
-import time
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
 import pytest
-import uvicorn
 
 from ultraollama.power.config import Config
 from ultraollama.power.eventlog import EventLog
@@ -17,54 +13,9 @@ from ultraollama.power.hub.frontdoor.app import create_app
 from ultraollama.power.hub.frontdoor.server import build_server
 from ultraollama.power.hub.runtime import Hub
 
+from ..helpers import ThreadedServer, free_port
+from ..helpers import wait_for as wait_for
 from .fake_ollama import Recorder, make_fake_ollama
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def wait_for(predicate, timeout: float = 5.0) -> bool:
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if predicate():
-            return True
-        time.sleep(0.02)
-    return predicate()
-
-
-class ThreadedServer:
-    """Run an ASGI app under a real uvicorn server in a background thread."""
-
-    def __init__(self, app: Any = None, server: uvicorn.Server | None = None) -> None:
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.bind(("127.0.0.1", 0))
-        self.port = self.sock.getsockname()[1]
-        if server is None:
-            config = uvicorn.Config(app, log_level="warning", lifespan="on")
-            config.load()
-            server = uvicorn.Server(config)
-        self.server = server
-        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.sock]}, daemon=True)
-
-    def start(self) -> ThreadedServer:
-        self.thread.start()
-        deadline = time.time() + 10
-        while not self.server.started:
-            if time.time() > deadline or not self.thread.is_alive():
-                raise RuntimeError("server failed to start")
-            time.sleep(0.01)
-        return self
-
-    def stop(self) -> None:
-        self.server.should_exit = True
-        self.thread.join(timeout=10)
-
-    @property
-    def url(self) -> str:
-        return f"http://127.0.0.1:{self.port}"
 
 
 @dataclass
