@@ -15,11 +15,11 @@ from typing import Any
 
 import typer
 
-from ..common.cli import show_notes
+from ..common.cli import admin_call, load_or_exit
 from ..common.cli import tolerant_stdio as tolerant_stdio
 from ..common.fmt import duration as duration
 from ..common.fmt import ts as ts
-from .config import Config, ConfigError, load_config
+from .config import Config, load_config
 
 ConfigOption = typer.Option(None, "--config", "-c", help="Path to config.toml", exists=True, dir_okay=False)
 WATCH_INTERVAL = 2.0
@@ -62,29 +62,15 @@ def stop_like_ctrl_c() -> Iterator[None]:
 def load(config_path: Path | None, config_dir: Path | None = None) -> Config:
     """The hub config; ``config_dir`` stands in for ``ULTRAOLLAMA_CONFIG_DIR`` (its config.toml, .env, ...)."""
     env = None if config_dir is None else {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(config_dir)}
-    try:
-        config = load_config(config_path, env=env)
-    except ConfigError as exc:
-        typer.secho(f"Config error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2) from None
-    show_notes(config)
-    return config
+    return load_or_exit(load_config, config_path, env=env)
 
 
 def call(config_dir: Path, cmd: str, *, name: str = "run", timeout: float = 10.0, **args: Any) -> Any:
     """Run an admin command on the running hub (``name="run"``) or agent (``"agent-run"``)."""
-    from .admin.ipc import AdminError, ControlClient, NotRunning
+    from .admin.ipc import ControlClient
 
     start = "uo serve" if name == "run" else "uo agent"
-    try:
-        with ControlClient(config_dir, timeout=timeout, name=name) as client:
-            return client.call(cmd, **args)
-    except NotRunning as exc:
-        typer.secho(f"{exc}. Start it with `{start}`.", fg=typer.colors.RED, err=True)
-        raise typer.Exit(3) from None
-    except AdminError as exc:
-        typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(1) from None
+    return admin_call(lambda: ControlClient(config_dir, timeout=timeout, name=name), cmd, start, **args)
 
 
 def gb(n: float | None) -> str:

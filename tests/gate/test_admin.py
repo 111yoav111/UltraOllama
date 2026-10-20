@@ -68,7 +68,7 @@ def test_unknown_command_and_bad_args(admin_gate):
 def test_not_running(tmp_path, monkeypatch):
     monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
     r = run_cli("devices", "list")
-    assert r.exit_code == 3 and "not running" in r.output
+    assert r.exit_code == 3 and "not running" in r.output and "Start it with `uo serve`" in r.output
 
 
 def test_device_views_never_include_hash(admin_gate):

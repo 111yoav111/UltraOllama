@@ -8,7 +8,6 @@ lives in the server's memory.
 from __future__ import annotations
 
 import asyncio
-import datetime as dt
 import logging
 import time
 from dataclasses import dataclass
@@ -17,6 +16,8 @@ from typing import Any
 
 import typer
 
+from ..common.cli import admin_call, load_or_exit
+from ..common.fmt import ts as _ts
 from ..common.textsafe import safe
 from .config import Config, ConfigError, load_config
 
@@ -30,36 +31,14 @@ ConfigOption = typer.Option(None, "--config", "-c", help="Path to config.toml", 
 
 
 def _load(config_path: Path | None) -> Config:
-    from ..common.cli import show_notes
-
-    try:
-        config = load_config(config_path)
-    except ConfigError as exc:
-        typer.secho(f"Config error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(2) from None
-    show_notes(config)
-    return config
+    return load_or_exit(load_config, config_path)
 
 
 def _call(config_path: Path | None, cmd: str, **args: Any) -> Any:
-    from .admin.ipc import AdminError, ControlClient, NotRunning
+    from .admin.ipc import ControlClient
 
     config = _load(config_path)
-    try:
-        with ControlClient(config.config_dir) as client:
-            return client.call(cmd, **args)
-    except NotRunning as exc:
-        typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(3) from None
-    except AdminError as exc:
-        typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(1) from None
-
-
-def _ts(value: float | None) -> str:
-    if value is None:
-        return "-"
-    return dt.datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M:%S")
+    return admin_call(lambda: ControlClient(config.config_dir), cmd, "uo serve", **args)
 
 
 # ----- serve -------------------------------------------------------------------------
