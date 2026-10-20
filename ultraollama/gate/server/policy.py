@@ -8,6 +8,7 @@ import json
 import re
 from dataclasses import dataclass
 
+from ...common.modelname import canonical
 from ..state import DeviceLimits
 
 
@@ -99,9 +100,8 @@ class PolicyResult:
 
 
 def normalize_model(name: str) -> str:
-    """ "llama3" and "llama3:latest" are the same model to Ollama."""
-    name = name.strip().lower()
-    return name if ":" in name.rsplit("/", 1)[-1] else name + ":latest"
+    """ "llama3", "LLAMA3" and "library/llama3:latest" are the same model to Ollama (``common/modelname.py``)."""
+    return canonical(name)
 
 
 def model_allowed(limits: DeviceLimits, model: str, hub_decides: bool = False) -> bool:

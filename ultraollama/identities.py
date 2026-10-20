@@ -179,6 +179,7 @@ class Identities:
     def revoke(self, ref: str) -> dict[str, Any]:
         """Revoke every role: the client must pair again, the helper too (with a new code)."""
         row = self.find(ref)
+        note = ""
         if row["client"] is not None and row["client"]["status"] != "revoked":
             self.admin.revoke(row["id"])
         if row["helper"] is not None and row["helper"]["status"] != "revoked":
@@ -189,9 +190,10 @@ class Identities:
                 self.hub.control.pairing.revoke(row["helper"]["id"])
                 self.hub.event("helper_revoked", node=row["helper"]["id"], name=row["helper"]["name"])
             else:
-                self.hub.control.revoke(node)
+                note = self.hub.control.revoke(node)
         self.links.pop(row["id"], None)
-        return self.find(row["id"]) if row["client"] is not None else {**row, "status": "revoked"}
+        after = self.find(row["id"]) if row["client"] is not None else {**row, "status": "revoked"}
+        return {**after, "note": note}
 
     # ----- linking a client and a helper into one device -------------------------------------
 

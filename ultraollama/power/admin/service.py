@@ -229,8 +229,8 @@ class Admin:
             node = self._node(args.get("ref"))
             if hub.control is None:
                 raise AdminError("the control plane is not running")
-            hub.control.revoke(node)
-            return node.summary()
+            note = hub.control.revoke(node)
+            return {**node.summary(), "note": note}
         if cmd == "nodes.tunnel_test":
             return await self.tunnel_test(self._node(args.get("ref")))
         if cmd == "nodes.forget":

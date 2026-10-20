@@ -246,11 +246,20 @@ them.
   from Ollama when Ollama can run the model, refuses (`403`) when only split
   mode can, and never lets the device stop or replace someone else's split
   session. Model classes (`@hub`, `@split`) are decided by the hub, and lists
-  and `/api/show` hide what the device may not use.
+  and `/api/show` hide what the device may not use. Every rule looks models up
+  by the one name Ollama resolves them to (`common/modelname.py`), so another
+  spelling (`BIG:70b`, `registry.ollama.ai/library/big:70b`) is the same
+  model, not a way around a rule.
+- **These rights need one process.** Over a socket the hub can't tell a
+  device from this PC's own clients, so when the gate runs in another process
+  in front of a hub (`uo serve --no-hub --gate`, `ultraollama gate serve`),
+  split rights and model classes don't apply; the gate says so at start.
 - **The pool view tells devices nothing about the helpers.** `/app`'s pool view
   comes from a hub route that answers only in-process requests from the gate
   (`404` to anyone else) and lists only what the device may use; helpers appear
-  as a count and a total of lent memory, never names, addresses or GPUs.
+  as a count and a total of lent memory, never names, addresses or GPUs. A
+  device's `/api/ps` keeps the engine but not the helpers' names, and a "too
+  big right now" refusal gives no helper details.
 - **Lockdown covers both.** `Ctrl+L` / `ultraollama gate lockdown on` answers
   every gate request, on every path (`/healthz` and `/pair` included), with
   the same `503` before authentication or routing, so it reveals nothing about
@@ -349,25 +358,35 @@ as it could use Ollama directly before.
   unknown keys. The pin is checked **before any credential is sent**; a
   changed key stops the agent with an alert, and it does not retry.
 - **Pairing a helper.** `nodes pair` opens a window (at most one, closed on
-  first use, on expiry, or after too many wrong tries) with a 10-character
-  code (about 50 bits) and a 256-bit link secret. **The code never crosses the
+  first use or on expiry) with a 10-character code (about 50 bits) and a
+  256-bit link secret. As with the gate, `pairing.max_attempts` wrong tries
+  disable the code but not the link secret (so junk proofs from the LAN can't
+  close it), and ten times as many close the window. A proof that isn't 64 hex
+  characters is a wrong try. A full hub or an already paired node id is
+  refused before the window is used. **The code never crosses the
   wire, and it authenticates both ends:** the helper sends an HMAC of the
   hub key's fingerprint as *it* sees it and its node id, keyed by the code. A
   machine in the middle shows the helper its own key, so the proof it could
   relay is bound to the wrong fingerprint and the real hub refuses it. The hub
   answers with its own HMAC, which only something that knows the code can
   compute, so a fake hub can't make the helper trust it; only then does the
-  helper pin the key. An eavesdropper sees an HMAC of the code inside the
-  encrypted session; guessing it offline takes far longer than a window stays
-  open.
+  helper pin the key. Whoever answers at the hub's address while a window is
+  open (a fake hub) receives an HMAC of the code and could try to guess it
+  offline - hours to days of GPU time for 50 bits, while the window lasts
+  minutes and the code works once, so a guessed code is worth nothing; the
+  link secret can't be guessed at all. A helper that is pairing sends no
+  stored token: it goes nowhere before the hub's key is pinned.
 - **Tokens.** A paired helper gets its own 256-bit token; the hub stores only
   its SHA-256, per node id, in `state.json`. The shared cluster token (for
   helpers that joined the older way) is checked in constant time inside the
-  encrypted session, and `control.allow_cluster_token = false` turns it off. A
-  wrong token stops the agent (no retry loop).
+  encrypted session, and `control.allow_cluster_token = false` turns it off. It
+  never logs in as a helper that has its own token (no taking over a paired
+  helper's identity). A wrong token stops the agent (no retry loop).
 - **Revoking a helper** deletes its token, disconnects it and refuses its node
   id from then on, even with the cluster token, until it pairs again with a
-  new code. `ultraollama devices revoke` revokes every role of a device: the
+  new code. A helper that joined with the cluster token could come back under
+  a new node id while that token is accepted; revoking one says so, and how to
+  close it (rotate the token, or `allow_cluster_token = false`). `ultraollama devices revoke` revokes every role of a device: the
   client in the gate and the helper in the hub.
 - **Failed logins are banned.** 5 failures (bad token or pairing proof,
   malformed or oversized handshake, timeout, a handshake abandoned before the

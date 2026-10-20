@@ -83,7 +83,8 @@ async def test_wrong_codes_are_refused_and_use_up_the_window(tmp_path, hub_key):
             agent = helper(s, name=f"guess{i}", pairing=parse_join("AAAAA-AAAAA"))
             with pytest.raises(AgentStopped, match="wrong or expired pairing code"):
                 await agent.run()
-        assert s.hub.control.pairing.window is None  # two wrong tries: closed
+        window = s.hub.control.pairing.window
+        assert window.code_disabled  # two wrong tries: the code is off (the 256-bit link still works)
         assert not s.hub.registry.connected
     finally:
         await s.close()
@@ -178,5 +179,93 @@ async def test_the_owner_opens_pairing_and_the_helper_remembers_the_hub(tmp_path
         assert (await Admin(s.hub).dispatch("nodes.revoke", {"ref": node.node_id}))["name"] == "desk"
         assert await until(lambda: not node.connected)
         assert (await Admin(s.hub).dispatch("nodes.pair_cancel", {})) == {"cancelled": False}
+    finally:
+        await s.close()
+
+
+# ----- review findings: identity, budgets, malformed proofs ------------------------------
+
+
+def test_junk_proofs_disable_the_code_but_not_the_link():
+    pairing = HelperPairing(None, "aa" * 32)
+    window = pairing.open_window(ttl=60, max_attempts=3)
+    for _ in range(3):
+        assert pairing.redeem("00" * 32, "node1") is None
+    assert pairing.window is not None and pairing.view()["code"] is None  # the code is off ...
+    assert pairing.redeem(proof("helper", window.code, "aa" * 32, "node1"), "node1") is None
+    assert (
+        pairing.redeem(proof("helper", window.secret, "aa" * 32, "node1"), "node1") == window.secret
+    )  # ... the link works
+
+
+def test_far_too_many_wrong_proofs_close_the_window():
+    pairing = HelperPairing(None, "aa" * 32)
+    pairing.open_window(ttl=60, max_attempts=2)
+    for _ in range(20):
+        pairing.redeem("00" * 32, "node1")
+    assert pairing.window is None
+
+
+@pytest.mark.parametrize("junk", ["é" * 64, "AB" * 32, "00" * 31, 12345, None])
+def test_a_malformed_proof_is_a_wrong_try_not_a_crash(junk):
+    pairing = HelperPairing(None, "aa" * 32)
+    pairing.open_window(ttl=60, max_attempts=5)
+    assert pairing.redeem(junk, "node1") is None
+    assert pairing.window.attempts == 1
+
+
+async def test_a_pairing_hello_carries_no_stored_token(tmp_path, hub_key):  # noqa: F811
+    s = Setup(tmp_path, hub_key)
+    await s.start()
+    try:
+        seen = []
+        admit = s.hub.control._admit
+
+        async def spy(hello, ip, channel):
+            seen.append(hello["token"])
+            return await admit(hello, ip, channel)
+
+        s.hub.control._admit = spy
+        window = s.hub.control.pairing.open_window(ttl=60, max_attempts=3)
+        s.run(helper(s, token=TOKEN, pairing=parse_join(window.code)))  # a cluster token in .env too
+        assert await until(lambda: s.node() is not None and s.node().connected)
+        assert seen == [""]  # the key wasn't pinned yet: the cluster token never left the helper
+    finally:
+        await s.close()
+
+
+async def test_a_paired_helper_keeps_its_identity(tmp_path, hub_key):  # noqa: F811
+    s = Setup(tmp_path, hub_key)
+    await s.start()
+    try:
+        window = s.hub.control.pairing.open_window(ttl=60, max_attempts=3)
+        agent = helper(s, pairing=parse_join(window.code))
+        task = s.run(agent)
+        assert await until(lambda: load_token(agent.config.env_path, environ={}) is not None)
+        task.cancel()
+        assert await until(lambda: not s.node().connected)
+        # The same node id (same config dir) with the shared token: refused, it has its own.
+        with pytest.raises(AgentStopped, match="wrong cluster token"):
+            await helper(s, token=TOKEN, pin=fingerprint(hub_key)).run()
+        # A new code can't take it over either: revoke first.
+        window = s.hub.control.pairing.open_window(ttl=60, max_attempts=3)
+        with pytest.raises(AgentStopped, match="paired already"):
+            await helper(s, pairing=parse_join(window.code)).run()
+        assert s.hub.control.pairing.window is not None  # and that didn't use the window up
+    finally:
+        await s.close()
+
+
+async def test_revoking_a_cluster_token_helper_says_it_can_come_back(tmp_path, hub_key):  # noqa: F811
+    s = Setup(tmp_path, hub_key)
+    await s.start()
+    try:
+        s.run(helper(s, token=TOKEN, pin=fingerprint(hub_key)))
+        assert await until(lambda: s.node() is not None and s.node().connected)
+        assert "rotate" in s.hub.control.revoke(s.node())
+        window = s.hub.control.pairing.open_window(ttl=60, max_attempts=3)
+        s.run(helper(s, name="paired", pairing=parse_join(window.code)))
+        assert await until(lambda: s.node("paired") is not None and s.node("paired").connected)
+        assert s.hub.control.revoke(s.node("paired")) == ""  # its own token: revoking keeps it out
     finally:
         await s.close()

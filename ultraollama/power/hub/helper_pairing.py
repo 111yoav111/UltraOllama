@@ -39,6 +39,8 @@ LINK_SCHEME = "ultraollama-helper"
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 10
 TOKEN_PREFIX = "uh_"
+# Wrong proofs a window takes before it closes, as a multiple of pairing.max_attempts (which disables the code).
+LINK_ATTEMPTS_FACTOR = 10
 
 
 class PairingError(ValueError):
@@ -58,6 +60,11 @@ def proof(role: str, secret: str, fingerprint: str, node_id: str) -> str:
     key = normalize_code(secret) if len(secret) <= 2 * CODE_LENGTH else secret
     message = f"ultraollama-helper-{role}:{fingerprint.lower()}:{node_id}".encode()
     return hmac.new(key.encode(), message, hashlib.sha256).hexdigest()
+
+
+def _is_proof(value: object) -> bool:
+    """A proof is 64 lowercase hex characters (anything else is a wrong try, never a crash)."""
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
 def hash_token(token: str) -> str:
@@ -109,9 +116,10 @@ class PairingWindow:
     expires_at: float
     max_attempts: int
     attempts: int = 0
+    code_disabled: bool = False  # too many wrong codes; the link secret still works
 
     def open(self, now: float | None = None) -> bool:
-        return (time.time() if now is None else now) < self.expires_at and self.attempts < self.max_attempts
+        return (time.time() if now is None else now) < self.expires_at
 
 
 @dataclass
@@ -136,18 +144,27 @@ class HelperPairing:
         self.window = None
         return was_open
 
-    def redeem(self, given: str, node_id: str, now: float | None = None) -> str | None:
-        """Check a helper's proof; on success close the window and return the secret it used."""
+    def redeem(self, given: object, node_id: str, now: float | None = None) -> str | None:
+        """Check a helper's proof; on success close the window and return the secret it used.
+
+        Like the gate's pairing: ``max_attempts`` wrong tries disable the short code, but the
+        256-bit link secret keeps working (anyone who notices a window could otherwise close it
+        with a few junk proofs), until ``LINK_ATTEMPTS_FACTOR`` times as many close the window.
+        """
         w = self.window
         if w is None or not w.open(now):
             return None
-        for secret in (w.code, w.secret):
-            if hmac.compare_digest(given, proof("helper", secret, self.fingerprint, node_id)):
-                self.window = None
-                return secret
+        if _is_proof(given):
+            for secret in (w.secret, *(() if w.code_disabled else (w.code,))):
+                expected = proof("helper", secret, self.fingerprint, node_id)
+                if hmac.compare_digest(given.encode(), expected.encode()):  # type: ignore[union-attr]
+                    self.window = None
+                    return secret
         w.attempts += 1
         if w.attempts >= w.max_attempts:
-            self.window = None  # too many wrong tries: the owner opens a new one
+            w.code_disabled = True
+        if w.attempts >= w.max_attempts * LINK_ATTEMPTS_FACTOR:
+            self.window = None  # far too many wrong tries: the owner opens a new one
         return None
 
     # ----- credentials ---------------------------------------------------------------
@@ -203,4 +220,8 @@ class HelperPairing:
         w = self.window
         if w is None or not w.open():
             return None
-        return {"code": format_code(w.code), "expires_at": w.expires_at, "attempts_left": w.max_attempts - w.attempts}
+        return {
+            "code": None if w.code_disabled else format_code(w.code),
+            "expires_at": w.expires_at,
+            "attempts_left": max(0, w.max_attempts - w.attempts),
+        }

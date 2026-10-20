@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 
 from ...common.bans import BanList
+from ...common.modelname import canonical
 from ...common.ollama_client import OllamaStatus, human_bytes, probe
 from ...common.proxy import GenerationStats
 from .. import __version__
@@ -50,8 +51,8 @@ _stream_ids = itertools.count(1)
 
 
 def model_key(name: str) -> str:
-    """Ollama's canonical name: a missing tag means ``:latest`` (``llama3`` == ``llama3:latest``)."""
-    return name if ":" in name.rsplit("/", 1)[-1] else f"{name}:latest"
+    """Ollama's canonical name (``common/modelname.py``): ``LLAMA3``, ``library/llama3`` == ``llama3:latest``."""
+    return canonical(name)
 
 
 @dataclass

@@ -130,3 +130,18 @@ def test_an_untrusted_device_never_stops_someone_elses_split_session(pool):  # n
     pool.hub.split.stop = lambda *a, **k: stopped.append(a)  # would give the GPUs back to Ollama
     r = post(pool, "big:70b")
     assert r.status_code == 403 and not stopped
+
+
+@pytest.mark.parametrize("spelling", ["big:70b", "BIG:70b", "library/big:70b", "registry.ollama.ai/library/big:70b"])
+def test_another_spelling_of_a_model_is_the_same_model(pool, spelling):  # noqa: F811
+    """A model only split mode can run is refused to a device without split rights, however it is spelled."""
+    import types
+
+    hub = pool.hub
+    if hub.state is None:
+        hub.state = types.SimpleNamespace(data={}, save_soon=lambda: None)
+    hub.plans.too_big.add("big:70b")
+    before = len(pool.recorder.requests)
+    r = post(pool, spelling)
+    assert r.status_code in (403, 503), r.text
+    assert not [x for x in pool.recorder.requests[before:] if x["path"] == "/api/chat"]  # Ollama never asked

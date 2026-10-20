@@ -147,6 +147,8 @@ def devices_revoke(
         typer.confirm(f"Revoke {ref} (every role)?", abort=True)
     d = _call(config_path, "identities.revoke", ref=ref)
     typer.echo(f"Revoked {safe(d['name'])!r} ({'+'.join(d['roles'])}).")
+    if d.get("note"):
+        typer.secho(f"Note: {d['note']}.", fg=typer.colors.YELLOW)
 
 
 @devices_cli.command("link")

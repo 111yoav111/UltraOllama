@@ -11,7 +11,7 @@ from ultraollama.gate.server import auth
 from ultraollama.power.hub.frontdoor.app import device_pool_view
 
 from .power.conftest import wait_for
-from .test_pool_access import pool  # noqa: F401 - fixture
+from .test_pool_access import chat, pool  # noqa: F401 - fixture
 
 
 def browser(url: str, token: str) -> httpx.Client:
@@ -62,3 +62,20 @@ def test_devices_never_learn_about_the_helpers():
     assert view["helpers_lending"] == 1 and "desk" not in json.dumps(view) and "abcd" not in json.dumps(view)
     # Without split rights a model that doesn't fit this PC isn't on offer at all.
     assert device_pool_view(data, {}, lambda m: "split")["models"] == []
+
+
+def test_a_device_never_sees_helper_names(pool):  # noqa: F811
+    import types
+
+    hub = pool.hub
+    hub.split.ps_entries = lambda: [
+        {"name": "big:70b", "model": "big:70b", "size": 1, "ollamapower": {"engine": "split", "nodes": ["anna-pc"]}}
+    ]
+    r = httpx.get(pool.gate_url + "/api/ps", headers=pool.headers(), timeout=10)
+    assert r.status_code == 200 and "anna-pc" not in r.text
+    if hub.state is None:
+        hub.state = types.SimpleNamespace(data={}, save_soon=lambda: None)
+    hub.plans.too_big.add("huge:1t")
+    hub.plans.local_refusal = lambda m: "anna-pc did not answer the tunnel test" if m == "huge:1t" else None
+    r = httpx.post(pool.gate_url + "/api/chat", headers=pool.headers(), json=chat(model="huge:1t", stream=False))
+    assert r.status_code in (403, 503) and "anna-pc" not in r.text

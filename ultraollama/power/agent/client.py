@@ -225,7 +225,8 @@ class AgentClient:
             agent_version=__version__,
             node_id=self.state.node_id,
             name=self.config.display_name,
-            token=self.token or "",
+            # Pairing proves itself with the code: no stored token goes to a hub key nobody has checked yet.
+            token="" if self.pairing is not None else self.token or "",
             **(
                 {"pairing_proof": proof("helper", self.pairing.secret, fingerprint, self.state.node_id)}
                 if self.pairing is not None
@@ -263,7 +264,8 @@ class AgentClient:
         if paired is None or paired["type"] != "paired":
             raise AgentStopped("the hub accepted the pairing code but sent no token; pair again")
         expected = proof("hub", self.pairing.secret, fingerprint, self.state.node_id)
-        if not hmac.compare_digest(paired["proof"], expected):
+        given = paired["proof"] if isinstance(paired["proof"], str) else ""
+        if not hmac.compare_digest(given.encode("utf-8", "replace"), expected.encode()):
             raise AgentStopped(
                 "the hub didn't prove it knows the pairing code: something may be impersonating it. Not trusted."
             )

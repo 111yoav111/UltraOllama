@@ -92,6 +92,12 @@ class _NetTest:
         self.up_done: asyncio.Future[None] = loop.create_future()
 
 
+SHARED_TOKEN_NOTE = (
+    "it joined with the shared cluster token, so it can come back as a new helper while that token works: "
+    "rotate it (`ultraollama power init --rotate-token`) or set control.allow_cluster_token = false"
+)
+
+
 class ControlServer:
     def __init__(
         self,
@@ -279,6 +285,14 @@ class ControlServer:
             if channel.crypto.legacy or not protocol.compatible(hello["protocol"]):
                 await self._reject(channel, "protocol", f"install UltraOllama {__version__} on this helper")
                 return None
+            if self.pairing.paired(node_id):
+                # Its own token exists: a code may not take over (or overwrite) a paired helper's identity.
+                reason = "this helper is paired already; to pair it again, revoke it on the hub first"
+                await self._reject(channel, "bad_token", reason)
+                return None
+            if self._full(node_id):
+                await self._reject(channel, "full", f"the hub already has {self.config.max_nodes} helpers")
+                return None
             paired_with = self.pairing.redeem(hello["pairing_proof"], node_id)
             if paired_with is None:
                 self._fail(ip, "wrong pairing code")
@@ -287,7 +301,12 @@ class ControlServer:
                 return None
         elif not (
             self.pairing.check(node_id, hello["token"])
-            or (self.config.allow_cluster_token and check_token(hello["token"], self.token))
+            # The shared token can't claim the identity of a helper that has its own.
+            or (
+                self.config.allow_cluster_token
+                and not self.pairing.paired(node_id)
+                and check_token(hello["token"], self.token)
+            )
         ):
             self._fail(ip, "bad token")
             reason = "wrong cluster token (pair this helper with a code, or copy ULTRAOLLAMA_TOKEN from the hub)"
@@ -313,8 +332,7 @@ class ControlServer:
                 self.registry.mark_incompatible(hello, ip, reason)
             await self._reject(channel, "protocol", reason)
             return None
-        known = self.registry.nodes.get(hello["node_id"])
-        if len(self.registry.connected) >= self.config.max_nodes and not (known and known.connected):
+        if self._full(node_id):
             await self._reject(channel, "full", f"the hub already has {self.config.max_nodes} helpers")
             return None
         node, replaced = self.registry.attach(hello, ip, channel)
@@ -347,12 +365,22 @@ class ControlServer:
         log.info("helper %s (%s) joined from %s", node.name, node.node_id[:8], ip)
         return node
 
-    def revoke(self, node: Node) -> None:
-        """Forget the helper's own token, refuse its node id from now on, and drop it if connected."""
+    def _full(self, node_id: str) -> bool:
+        """No room for one more helper (a helper reconnecting keeps its place)."""
+        known = self.registry.nodes.get(node_id)
+        return len(self.registry.connected) >= self.config.max_nodes and not (known and known.connected)
+
+    def revoke(self, node: Node) -> str:
+        """Forget the helper's own token, refuse its node id from now on, and drop it if connected.
+
+        Returns a warning when that isn't enough to keep it out ("" if it is).
+        """
+        shared = not self.pairing.paired(node.node_id) and self.config.allow_cluster_token
         self.pairing.revoke(node.node_id)
         if node.connected and node.channel is not None:
             self._spawn(node.channel.close("revoked by the hub's owner"))
         self.emit("helper_revoked", node=node.node_id, name=node.name)
+        return SHARED_TOKEN_NOTE if shared else ""
 
     async def _session(self, node: Node, channel: Channel) -> None:
         reason = "disconnected"

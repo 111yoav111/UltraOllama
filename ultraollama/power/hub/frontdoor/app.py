@@ -44,6 +44,7 @@ from starlette.requests import ClientDisconnect
 
 from ....common.aio import reap, wait_for
 from ....common.inproc import DEVICE_SCOPE_KEY
+from ....common.modelname import canonical
 from ....common.textsafe import safe_text
 from ...config import is_loopback_host
 from ...scheduling.request_queue import QueueFull, Ticket
@@ -154,11 +155,6 @@ MODEL_LISTS = {"/api/tags": ("models", "name"), "/api/ps": ("models", "name"), "
 MAX_LIST_BYTES = 8 * 1024 * 1024
 
 
-def _norm(name: str) -> str:
-    name = name.strip().lower()
-    return name if ":" in name.rsplit("/", 1)[-1] else name + ":latest"
-
-
 def device_may(device: dict[str, Any], model: str, kind: str) -> bool:
     """May a gate device use ``model`` when it runs as ``kind`` ("hub" or "split")?
 
@@ -170,13 +166,17 @@ def device_may(device: dict[str, Any], model: str, kind: str) -> bool:
     allowed = [m for m in device.get("allowed_models") or [] if isinstance(m, str)]
     if not allowed:
         return True
-    if any(_norm(m) == _norm(model) for m in allowed if not m.startswith("@")):
+    if any(canonical(m) == canonical(model) for m in allowed if not m.startswith("@")):
         return True
     return f"@{kind}" in {m.lower() for m in allowed}
 
 
 def filter_for_device(raw: bytes, path: str, usable: Callable[[str], bool]) -> bytes:
-    """A model list with only what the device may use (fails closed on anything unexpected)."""
+    """A model list with only what the device may use (fails closed on anything unexpected).
+
+    The hub's own ``ollamapower`` note keeps the engine but never the helpers' names: who lends is
+    the owner's business, not a device's.
+    """
     list_key, name_key = MODEL_LISTS[path]
     try:
         data = json.loads(raw)
@@ -187,6 +187,10 @@ def filter_for_device(raw: bytes, path: str, usable: Callable[[str], bool]) -> b
     data[list_key] = [
         m for m in data[list_key] if isinstance(m, dict) and isinstance(m.get(name_key), str) and usable(m[name_key])
     ]
+    for m in data[list_key]:
+        note = m.get("ollamapower")
+        if isinstance(note, dict):
+            m["ollamapower"] = {"engine": note.get("engine")}
     return json.dumps(data).encode()
 
 
@@ -371,7 +375,8 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
             if tap is not None and status < 400:
                 stats = tap.close()
                 if stats is not None:
-                    hub.record_generation(stream.model, stats, stream)
+                    # A benchmark's tokens earn no lend credit (the hub runs those by itself).
+                    hub.record_generation(stream.model, stats, None if bench else stream)
             hub.finish_stream(stream, status, outcome)
 
         async def serve_split(body: bytes, spec: SplitSpec, strict: bool, origin: str | None) -> Response | None:
@@ -651,6 +656,9 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                         handed_off = isinstance(served, ProxyStreamResponse)
                         return served
                 refusal = hub.plans.local_refusal(stream.model) if forced is None else None
+                if refusal is not None and device is not None:
+                    # The detailed reason can name helpers and their troubles: the owner's business.
+                    refusal = f"{stream.model} is too big for this PC alone and split mode can't run it right now"
                 if refusal is not None:
                     finish("rejected", 503)
                     return error(
@@ -724,8 +732,8 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                     await upstream.aclose()
                 ok = upstream.status_code == 200 and len(raw) <= MAX_PS_BYTES
                 content = annotate_ps(raw, hub.split.ps_entries()) if ok else raw
-                if ok and restricted:
-                    content = filter_for_device(content, path, usable)
+                if ok and device is not None:
+                    content = filter_for_device(content, path, usable if restricted else lambda name: True)
                 stream.bytes_out = len(content)
                 finish("complete", upstream.status_code)
                 headers = response_headers(upstream)

@@ -239,6 +239,15 @@ def prepare(config: Config, no_tui: bool, log_lines: Any, upstream_transport: An
     fingerprint = tls_info.fingerprint if tls_info and config.tls.mode == "self-signed" else None
 
     warnings = [f"{f.title}. {f.fix}" for f in doctor.check_ollama_binding(config) if f.level != "ok"]
+    if upstream_transport is None:
+        from ..power.doctor import who_answers
+
+        if who_answers(config.gate_upstream) == "ollamapower":
+            # Over a socket the hub can't tell devices from this PC's own clients.
+            warnings.append(
+                "The gate forwards to a hub running in another process: devices' split rights and @hub/@split "
+                "model classes don't apply. Run them in one process: `uo serve --gate`."
+            )
 
     client_ca = None
     if config.tls.client_certs:

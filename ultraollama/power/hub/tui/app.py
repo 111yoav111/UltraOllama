@@ -687,8 +687,12 @@ class HubTUI(App[None]):
         name = self.hub.registry.nodes[node_id].name
 
         async def done(yes: bool | None) -> None:
-            if yes and await self._admin("nodes.revoke", ref=node_id) is not None:
-                self.say(f"Revoked {name}: it must be paired again to rejoin.")
+            result = await self._admin("nodes.revoke", ref=node_id) if yes else None
+            if result is not None:
+                note = result.get("note") if isinstance(result, dict) else ""
+                self.say(
+                    f"Revoked {name}: " + (note or "it must be paired again to rejoin."), timeout=12 if note else 5
+                )
 
         self.push_screen(ConfirmScreen(f"Revoke {safe(name)}? It is disconnected and must be paired again."), done)
 

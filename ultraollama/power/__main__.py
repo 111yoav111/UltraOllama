@@ -836,6 +836,8 @@ def nodes_revoke(
         typer.confirm(f"Revoke {node}? It is disconnected and must be paired again to rejoin.", abort=True)
     result = call(load(config_path).config_dir, "nodes.revoke", ref=node)
     typer.echo(f"Revoked {safe(result['name'])}.")
+    if result.get("note"):
+        typer.secho(f"Note: {result['note']}.", fg=typer.colors.YELLOW)
 
 
 # ----- models --------------------------------------------------------------------------
