@@ -607,9 +607,10 @@ def create_app(hub: Hub, *, upstream_transport: httpx.AsyncBaseTransport | None 
                 # 2. Wait for a slot, highest priority first, giving up if the client leaves.
                 queued_at = time.monotonic()
                 try:
-                    await wait_for(
-                        race_kill(hub.gate.acquire(ticket), stream, request.receive), config.hub.queue_timeout
-                    )
+                    if not hub.gate.try_acquire(ticket):  # a free slot needs no waiting machinery
+                        await wait_for(
+                            race_kill(hub.gate.acquire(ticket), stream, request.receive), config.hub.queue_timeout
+                        )
                 except QueueFull:
                     finish("rejected", 503)
                     return error(path, 503, "server busy: queue full", {"Retry-After": "5"})

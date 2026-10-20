@@ -523,7 +523,7 @@ def create_app(
             # 8. Wait for a slot at Ollama (higher priority first), but not forever:
             #    under constant high-priority load a low-priority request gives up.
             try:
-                if generates:
+                if generates and not gate.try_acquire(ticket):  # a free slot needs no waiting machinery
                     await asyncio.wait_for(
                         race_kill(gate.acquire(limits.priority, ticket), stream, request.receive),
                         config.gate.queue_timeout,

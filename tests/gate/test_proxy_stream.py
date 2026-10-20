@@ -288,3 +288,20 @@ def test_bogus_content_length(gate):
     # Either uvicorn rejects it at the HTTP layer or we do; it never reaches Ollama.
     assert reply.split(b" ")[1] in (b"400", b"413")
     assert gate.recorder.requests == []
+
+
+async def test_gate_try_acquire_takes_only_a_free_slot_nobody_waits_for():
+    import asyncio as _asyncio
+
+    from ultraollama.gate.server.queue import PriorityGate, Ticket
+
+    gate = PriorityGate(1)
+    first, second, third = Ticket(), Ticket(), Ticket()
+    assert gate.try_acquire(first)
+    assert not gate.try_acquire(second)
+    waiter = _asyncio.ensure_future(gate.acquire("low", second))
+    await _asyncio.sleep(0)
+    gate.release(first)
+    assert not gate.try_acquire(third)
+    await waiter
+    assert second.held

@@ -35,11 +35,17 @@ class PriorityGate:
     def queued(self) -> int:
         return len(self._waiters)
 
-    async def acquire(self, priority: str, ticket: Ticket | None = None) -> None:
-        ticket = ticket or Ticket()
+    def try_acquire(self, ticket: Ticket) -> bool:
+        """Take a free slot now if nobody is waiting for one (no task, no timer: every request asks)."""
         if self.active < self.capacity and not self._waiters:
             self.active += 1
             ticket.held = True
+            return True
+        return False
+
+    async def acquire(self, priority: str, ticket: Ticket | None = None) -> None:
+        ticket = ticket or Ticket()
+        if self.try_acquire(ticket):
             return
         fut: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         entry = (PRIORITY_RANK.get(priority, 1), next(self._order), fut, ticket)

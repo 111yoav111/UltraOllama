@@ -132,3 +132,16 @@ async def test_release_is_idempotent():
     gate.release(ticket)
     gate.release(Ticket(P.NORMAL))  # never held
     assert gate.active == 0
+
+
+async def test_try_acquire_takes_only_a_free_slot_nobody_waits_for():
+    gate = RequestGate(capacity=1, max_queue=10)
+    first, second, third = Ticket(P.NORMAL), Ticket(P.LOW), Ticket(P.HIGH)
+    assert gate.try_acquire(first) and first.held
+    assert not gate.try_acquire(second) and not second.held  # full
+    waiter = asyncio.ensure_future(gate.acquire(second))
+    await asyncio.sleep(0)
+    gate.release(first)  # the slot goes to the one who waited ...
+    assert not gate.try_acquire(third)  # ... not to a later caller jumping the queue
+    await waiter
+    assert second.held

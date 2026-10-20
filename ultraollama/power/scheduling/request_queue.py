@@ -50,11 +50,17 @@ class RequestGate:
         counts = Counter(r["priority"].lower() for r in self._pool.snapshot())
         return {p.name.lower(): counts.get(p.name.lower(), 0) for p in TaskPriority}
 
-    async def acquire(self, ticket: Ticket) -> None:
-        """Wait for a slot. Raises ``QueueFull`` at once if the queue is at ``max_queue``."""
+    def try_acquire(self, ticket: Ticket) -> bool:
+        """Take a free slot now if nobody is waiting for one (no task, no timer: every request asks)."""
         if self.active < self.capacity and not self.waiting:
             self.active += 1
             ticket.held = True
+            return True
+        return False
+
+    async def acquire(self, ticket: Ticket) -> None:
+        """Wait for a slot. Raises ``QueueFull`` at once if the queue is at ``max_queue``."""
+        if self.try_acquire(ticket):
             return
         if self.waiting >= self.max_queue:
             raise QueueFull()
