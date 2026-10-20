@@ -45,7 +45,8 @@ like:
   <img src="docs/images/terminal.svg" alt="A terminal on a laptop hub: `uo power models suggest` shows gpt-oss 20B, 12.8 GB, MoE, about 0.3 tokens/s alone and 5.7 pooled; `uo status` shows the front door, Ollama, and one helper lending 11 GB of VRAM and 8 GB of RAM; then `ollama run` works as always." width="760">
 </p>
 
-`uo` is short for `ultraollama`; both work everywhere. Step-by-step details are
+Lost? `uo` on its own says where this PC is in the setup and what to run next. `uo` is short
+for `ultraollama`; both work everywhere. Step-by-step details are
 in the [Quick start](#quick-start).
 
 ## Never slower, measured

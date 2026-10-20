@@ -311,3 +311,25 @@ in the package resolves.
 - The start scripts run `ultraollama serve` and `ultraollama agent`.
 - **Version:** the owner wants no release and no tag, so the version stays
   `0.1.0` and nothing is tagged. The owner will make this branch `main`.
+
+## After the merge: OllamaPower's later commits
+
+OllamaPower got three more commits after the import (`584c8ce`, `aaec646`,
+`5731a92`, 2026-10-19). They were rewritten into `legacy/ollamapower/` as in
+Phase 0 and grafted onto the imported head (`7c5648d`), keeping their
+authors, dates and messages; a merge with strategy `ours` records them
+(`docs/history/ollamapower.commit-map` has the new SHAs). Their content was
+then ported where it fits UltraOllama:
+
+| From OllamaPower | In UltraOllama |
+|---|---|
+| a README with pictures; reference material moved to `docs/REFERENCE.md` | the same split: README ~580 lines, `docs/REFERENCE.md`; the terminal, how-it-works and speed pictures (named for UltraOllama), hardware named in every chart and in BENCHMARKS / FIELD_TEST |
+| `op` alone says the next step | `uo` alone does |
+| a helper without a token asks for it | asks for the pairing code or link, or the token |
+| the hub prints the helper command with its LAN address | the banner and `power status`, with `uo pair --helper` / `uo join` |
+| sudo details in SECURITY.md | the same section, for `uo setup` too |
+| neutral LAN addresses in test fixtures | the same |
+| the unused DCP load balancer and its test removed | removed |
+| `op` alias | not taken (`uo` is UltraOllama's) |
+| CI workflow, merge notes, DCP_REUSE, STYLE_NOTES, example configs, start and maintainer scripts removed | kept: UltraOllama's CI, docs and tests use them |
+| `test_split_real.py` removed (always skipped without a real llama.cpp) | kept: it is how a maintainer checks a new llama.cpp pin |
