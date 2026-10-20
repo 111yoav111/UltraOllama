@@ -394,7 +394,7 @@ class OllamaStream:
         self._content: list[str] = []
         self._thinking: list[str] = []
         self._logprobs: list[dict[str, Any]] = []
-        self._tools: dict[int, dict[str, str]] = {}
+        self._tools: dict[int, dict[str, Any]] = {}
         self._finish = "stop"
         self._timings: dict[str, Any] = {}
         self._usage: dict[str, Any] = {}
@@ -461,12 +461,13 @@ class OllamaStream:
         delta = choice.get("delta") if isinstance(choice.get("delta"), dict) else {}
         for call in delta.get("tool_calls") or []:
             if isinstance(call, dict):
-                slot = self._tools.setdefault(_int(call.get("index")), {"id": "", "name": "", "arguments": ""})
+                # Name and arguments arrive in pieces: kept as lists and joined once, at the end.
+                slot = self._tools.setdefault(_int(call.get("index")), {"id": "", "name": [], "arguments": []})
                 if call.get("id") and not slot["id"]:
                     slot["id"] = str(call["id"])[:128]
                 fn = call.get("function") if isinstance(call.get("function"), dict) else {}
-                slot["name"] += str(fn.get("name") or "")
-                slot["arguments"] += str(fn.get("arguments") or "")
+                slot["name"].append(str(fn.get("name") or ""))
+                slot["arguments"].append(str(fn.get("arguments") or ""))
         content = delta.get("content") or choice.get("text") or ""  # "text": /v1/completions
         thinking = delta.get("reasoning_content") or ""
         logprobs = _logprobs(choice.get("logprobs"), self.top_logprobs)
@@ -502,8 +503,9 @@ class OllamaStream:
         """The finished tool calls, shaped like Ollama's: an id, the call's index, arguments as an object."""
         calls = []
         for index, (_, slot) in enumerate(sorted(self._tools.items())):
+            text = "".join(slot["arguments"])
             try:
-                args = json.loads(slot["arguments"]) if slot["arguments"].strip() else {}
+                args = json.loads(text) if text.strip() else {}
             except ValueError:
                 args = {}
             if not isinstance(args, dict):
@@ -511,7 +513,7 @@ class OllamaStream:
             calls.append(
                 {
                     "id": slot["id"] or _call_id(),
-                    "function": {"index": index, "name": slot["name"], "arguments": args},
+                    "function": {"index": index, "name": "".join(slot["name"]), "arguments": args},
                 }
             )
         return calls
