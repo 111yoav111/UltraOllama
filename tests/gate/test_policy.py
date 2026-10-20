@@ -77,7 +77,8 @@ def test_model_allowlist():
     assert model_allowed(lim, "qwen2:7b") and not model_allowed(lim, "qwen2:72b")
     r = apply_body_policy(lim, "/api/chat", body(model="mistral"))
     assert r.error and r.status == 403
-    assert normalize_model("library/llama3") == "library/llama3:latest"
+    assert normalize_model("library/llama3") == "llama3:latest"  # Ollama's default namespace, as Ollama resolves it
+    assert normalize_model("someone/llama3") == "someone/llama3:latest"
 
 
 @pytest.mark.parametrize("raw", [b"", b"[]", b"not json", b"[" * 5000, body(prompt="x"), body(model=""), body(model=5)])

@@ -62,6 +62,10 @@ class UsageCounter:
 
     def feed(self, chunk: bytes) -> None:
         self._buf += chunk
+        if (self.sse or self.ndjson) and b"\n" not in chunk:
+            if len(self._buf) > MAX_BUFFER:  # an unfinished line that long: keep its tail, like below
+                self._buf = self._buf[-MAX_BUFFER:]
+            return
         if self.sse or self.ndjson:
             # Parse complete lines as they arrive; keep only the unfinished tail.
             *lines, rest = self._buf.split(b"\n")
@@ -85,7 +89,9 @@ class UsageCounter:
             if line == b"[DONE]":
                 return
         self._chunks += 1
-        self._parse(line)
+        # Runs per token: only a line that can carry the counts is worth a JSON parse.
+        if b"eval_count" in line or b'"usage"' in line:
+            self._parse(line)
 
     def _parse(self, raw: bytes | bytearray) -> None:
         try:

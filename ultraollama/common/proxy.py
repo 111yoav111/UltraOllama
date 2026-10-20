@@ -303,8 +303,11 @@ class GenerationTap:
         start = 0
         while (end := chunk.find(b"\n", start)) != -1:
             if not self._overflow:
-                self._buf += chunk[start:end]
-                self._consider(bytes(self._buf))
+                if self._buf:
+                    self._buf += chunk[start:end]
+                    self._consider(bytes(self._buf))
+                else:  # the usual case: a whole line in one chunk, no copy
+                    self._consider(chunk[start:end])
             self._buf.clear()
             self._overflow = False
             start = end + 1
@@ -321,7 +324,9 @@ class GenerationTap:
         return self.stats
 
     def _consider(self, line: bytes) -> None:
-        if b'"done"' not in line:
+        # Runs per token: every line says "done" (false until the last), so look for a true too
+        # before paying for a JSON parse. The parse below still decides.
+        if b'"done"' not in line or b"true" not in line:
             return
         try:
             obj = json.loads(line)

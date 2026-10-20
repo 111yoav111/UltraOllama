@@ -115,7 +115,15 @@ class StateStore:
 
     def write_now(self) -> None:
         """Synchronous atomic write (used by ``init`` and at shutdown)."""
-        payload = json.dumps(self.data, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+        self._write(self._payload())
+
+    def _payload(self) -> bytes:
+        # On the event loop, never in a thread: the loop changes self.data, and serialising it while
+        # it changes fails ("dictionary changed size during iteration").
+        return json.dumps(self.data, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+
+    def _write(self, payload: bytes) -> None:
+        """The disk part of a write (safe in a thread: it only touches files)."""
         if self.path.exists():
             with contextlib.suppress(StateError, OSError):
                 _read(self.path)  # only a good file becomes the backup
@@ -125,7 +133,7 @@ class StateStore:
     async def flush(self) -> None:
         """Write now. A pending debounced write still runs later; it rewrites the same data."""
         async with self._lock:
-            await asyncio.to_thread(self.write_now)
+            await asyncio.to_thread(self._write, self._payload())
 
     def save_soon(self) -> None:
         """Schedule a write; many calls within ``DEBOUNCE_SECONDS`` become one write.
@@ -144,7 +152,7 @@ class StateStore:
         await asyncio.sleep(DEBOUNCE_SECONDS)
         async with self._lock:
             try:
-                await asyncio.to_thread(self.write_now)
+                await asyncio.to_thread(self._write, self._payload())
             except OSError as exc:
                 log.error("could not write %s: %s", self.path.name, exc)
 

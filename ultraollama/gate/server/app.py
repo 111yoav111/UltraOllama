@@ -56,6 +56,9 @@ from .usage import UsageCounter
 
 log = logging.getLogger("ollamagate.app")
 
+# Bodies above this are checked in a thread (the hub does the same with its own parse).
+INLINE_POLICY_BYTES = 256 * 1024
+
 PROXY_METHODS = ["GET", "POST", "DELETE", "HEAD"]
 SWEEP_INTERVAL = 1.0
 
@@ -495,7 +498,11 @@ def create_app(
 
             # 7. Body policy: model allowlist, num_ctx/num_predict/max_tokens clamps,
             #    keep_alive cap, and a usage chunk requested for /v1 streams.
-            policy = apply_body_policy(limits, path, body, remaining_tokens(device.id, limits), in_process)
+            policy_args = (limits, path, body, remaining_tokens(device.id, limits), in_process)
+            if len(body) <= INLINE_POLICY_BYTES:
+                policy = apply_body_policy(*policy_args)
+            else:  # parsing and re-serialising a big body (images) would stall every stream on this loop
+                policy = await asyncio.to_thread(apply_body_policy, *policy_args)
             stream.model = safe_text(policy.model, 100) if policy.model else requested_model(body)
             if policy.error is not None:
                 if policy.status == 403:

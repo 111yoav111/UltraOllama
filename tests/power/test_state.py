@@ -101,8 +101,8 @@ async def test_saves_are_debounced(tmp_path, monkeypatch):
     monkeypatch.setattr(st, "DEBOUNCE_SECONDS", 0.05)
     store = st.StateStore(tmp_path / "state.json")
     writes = []
-    real = store.write_now
-    monkeypatch.setattr(store, "write_now", lambda: (writes.append(1), real()))
+    real = store._write  # the disk part of every write
+    monkeypatch.setattr(store, "_write", lambda payload: (writes.append(1), real(payload)))
     for i in range(20):
         store.upsert_node(f"n{i}", name=str(i))
     await asyncio.sleep(0.2)
@@ -117,3 +117,19 @@ def test_no_temp_files_left_behind(tmp_path):
     store.write_now()
     assert sorted(p.name for p in tmp_path.iterdir()) == ["state.json", "state.json.bak"]
     assert stat.S_IMODE(os.stat(tmp_path).st_mode) == 0o700
+
+
+async def test_a_save_never_reads_the_data_from_another_thread(tmp_path, monkeypatch):
+    """The loop keeps changing the data while the file is written: serialising happens before the thread."""
+    import threading
+
+    monkeypatch.setattr(st, "DEBOUNCE_SECONDS", 0.01)
+    store = st.StateStore(tmp_path / "state.json")
+    loop_thread = threading.get_ident()
+    real = store._payload
+    threads = []
+    monkeypatch.setattr(store, "_payload", lambda: (threads.append(threading.get_ident()), real())[1])
+    store.upsert_node("n1", name="a")
+    await store.flush()
+    await asyncio.sleep(0.05)
+    assert threads and set(threads) == {loop_thread}

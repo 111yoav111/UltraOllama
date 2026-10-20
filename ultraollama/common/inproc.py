@@ -81,6 +81,9 @@ class InProcessTransport(httpx.AsyncBaseTransport):
         )
 
 
+_APP_ENDED: Any = object()  # queued when the app task ends; after its end-of-body, never read
+
+
 class _Exchange:
     """One request/response between the gate (the client side) and the app."""
 
@@ -89,7 +92,7 @@ class _Exchange:
         self.started = asyncio.Event()
         self.status = 500
         self.headers: list[tuple[bytes, bytes]] = []
-        self.body: asyncio.Queue[bytes | None] = asyncio.Queue(QUEUE_SIZE)
+        self.body: asyncio.Queue[Any] = asyncio.Queue(QUEUE_SIZE)  # bytes, None (end), or _APP_ENDED
         self.gone = asyncio.Event()
         self._sent_request = False
 
@@ -121,28 +124,39 @@ class _Exchange:
 
 
 class _Body(httpx.AsyncByteStream):
+    """The response body as the gate reads it, chunk by chunk.
+
+    Per chunk this is one queue read (no task, no ``asyncio.wait``): it runs for every token. The
+    app task's end is signalled by a marker its done-callback queues, so a front door that fails
+    mid-stream (no end-of-body) is noticed without polling the task.
+    """
+
     def __init__(self, exchange: _Exchange, task: asyncio.Future[Any]) -> None:
         self.exchange = exchange
         self.task = task
+        self.app_ended = False
+        task.add_done_callback(self._on_app_end)
+
+    def _on_app_end(self, _task: asyncio.Future[Any]) -> None:
+        self.app_ended = True
+        with contextlib.suppress(asyncio.QueueFull):
+            self.exchange.body.put_nowait(_APP_ENDED)  # wakes a reader waiting on an empty queue
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
+        body = self.exchange.body
         while True:
-            get = asyncio.ensure_future(self.exchange.body.get())
-            await asyncio.wait({get, self.task}, return_when=asyncio.FIRST_COMPLETED)
-            if get.done():
-                chunk = get.result()
-                if chunk is None:
-                    return
-                yield chunk
-                continue
-            await reap(get)
-            # The app finished without ending the body: it failed mid-stream.
-            while not self.exchange.body.empty():
-                chunk = self.exchange.body.get_nowait()
-                if chunk is None:
-                    return
-                yield chunk
-            raise httpx.RemoteProtocolError("front door ended the response early")
+            if body.empty():
+                if self.app_ended:  # its marker didn't fit: the queue was full when it ended
+                    raise httpx.RemoteProtocolError("front door ended the response early")
+                chunk = await body.get()
+            else:
+                chunk = body.get_nowait()
+            if chunk is None:
+                return
+            if chunk is _APP_ENDED:
+                # The app finished without ending the body: it failed mid-stream.
+                raise httpx.RemoteProtocolError("front door ended the response early")
+            yield chunk
 
     async def aclose(self) -> None:
         if not self.task.done():
