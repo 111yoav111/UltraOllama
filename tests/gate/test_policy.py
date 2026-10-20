@@ -148,6 +148,30 @@ def test_ndjson_usage_from_final_line_even_split_across_chunks():
     assert (u.prompt_tokens, u.completion_tokens, u.exact) == (12, 34, True)
 
 
+@pytest.mark.parametrize("trailing_newline", [True, False])
+def test_a_final_line_longer_than_the_buffer_still_counts_exactly(trailing_newline):
+    """/api/generate's last line carries the whole `context` (37k tokens is over 256 KB); the counts come after it."""
+    from ultraollama.gate.server.usage import MAX_BUFFER
+
+    c = UsageCounter("application/x-ndjson", 40)
+    c.feed(b'{"response":"hi","done":false}\n')
+    context = b",".join(b"123456" for _ in range(MAX_BUFFER // 4))
+    final = b'{"done":true,"context":[' + context + b'],"prompt_eval_count":12,"eval_count":34}'
+    final += b"\n" if trailing_newline else b""
+    for i in range(0, len(final), 4096):
+        c.feed(final[i : i + 4096])
+    u = c.result()
+    assert (u.prompt_tokens, u.completion_tokens, u.exact) == (12, 34, True)
+
+
+def test_a_long_line_that_never_ends_is_estimated():
+    from ultraollama.gate.server.usage import MAX_BUFFER
+
+    c = UsageCounter("application/x-ndjson", 40)
+    c.feed(b'{"done":true,"context":[' + b"1," * MAX_BUFFER)  # the client went away inside it
+    assert not c.result().exact
+
+
 def test_sse_usage_chunk():
     c = UsageCounter("text/event-stream", 0)
     c.feed(

@@ -54,6 +54,7 @@ class UsageCounter:
         self._chunks = 0
         self._usage: Usage | None = None
         self._truncated = False
+        self._cut = False  # the unfinished line in _buf lost its start (it was longer than MAX_BUFFER)
 
     @property
     def chunks(self) -> int:
@@ -62,35 +63,41 @@ class UsageCounter:
 
     def feed(self, chunk: bytes) -> None:
         self._buf += chunk
-        if (self.sse or self.ndjson) and b"\n" not in chunk:
-            if len(self._buf) > MAX_BUFFER:  # an unfinished line that long: keep its tail, like below
-                self._buf = self._buf[-MAX_BUFFER:]
-            return
         if self.sse or self.ndjson:
-            # Parse complete lines as they arrive; keep only the unfinished tail.
-            *lines, rest = self._buf.split(b"\n")
-            for line in lines:
-                self._line(line)
-            self._buf = bytearray(rest[-MAX_BUFFER:])
+            if b"\n" in chunk:
+                # Parse complete lines as they arrive; keep only the unfinished one.
+                *lines, rest = self._buf.split(b"\n")
+                for i, line in enumerate(lines):
+                    self._line(line, cut=self._cut and i == 0)
+                self._cut = False
+                self._buf = bytearray(rest)
+            if len(self._buf) > MAX_BUFFER:
+                # A line this long (/api/generate's final line carries the whole `context`): keep its
+                # tail, where Ollama puts the counts, and read them there with a regex.
+                self._buf = self._buf[-MAX_BUFFER:]
+                self._cut = True
         elif len(self._buf) > MAX_BUFFER:
             # A big non-streamed body (e.g. embeddings): keep only the tail, where
             # Ollama puts the counts; result() then reads them with a regex.
             self._buf = self._buf[-MAX_BUFFER:]
             self._truncated = True
 
-    def _line(self, line: bytes) -> None:
+    def _line(self, line: bytes, cut: bool = False) -> None:
+        """One NDJSON line or SSE event. ``cut``: only its tail is here (its start was dropped)."""
         line = line.strip()
         if not line:
             return
-        if self.sse:
+        if self.sse and not cut:
             if not line.startswith(b"data:"):
                 return
             line = line[5:].strip()
             if line == b"[DONE]":
                 return
         self._chunks += 1
+        if cut:
+            self._scan_tail(line)
         # Runs per token: only a line that can carry the counts is worth a JSON parse.
-        if b"eval_count" in line or b'"usage"' in line:
+        elif b"eval_count" in line or b'"usage"' in line:
             self._parse(line)
 
     def _parse(self, raw: bytes | bytearray) -> None:
@@ -128,7 +135,7 @@ class UsageCounter:
     def result(self) -> Usage:
         if self._buf:
             if self.sse or self.ndjson:
-                self._line(bytes(self._buf))
+                self._line(bytes(self._buf), cut=self._cut)
             elif self._truncated:
                 self._scan_tail(bytes(self._buf))
             else:
