@@ -22,7 +22,6 @@ EVERYDAY = "Everyday"
 EVERYTHING = "Every command (the long forms)"
 cli = typer.Typer(
     add_completion=False,
-    no_args_is_help=True,
     help="UltraOllama - pool your PCs for Ollama and use them securely from anywhere. `uo` is short for it.",
     epilog=(
         "Getting started: on the PC with Ollama, `uo setup` then `uo serve`. "
@@ -187,6 +186,14 @@ def devices_audit(
         who = (e["device_id"] or "")[:8]
         extra = " ".join(f"{k}={safe(str(v))}" for k, v in e["detail"].items() if k != "role")
         typer.echo(f"{_ts(e['ts'])}  {e['event']:22} {e['role'] or '-':7} {who:9} {safe(e['ip'] or '-'):18} {extra}")
+
+
+@cli.callback(invoke_without_command=True)
+def _root(ctx: typer.Context) -> None:
+    """`uo` alone: where this PC is in the setup and what to do next (`uo --help` lists every command)."""
+    if ctx.invoked_subcommand is None:
+        for line in easy.next_steps():
+            typer.echo(line)
 
 
 easy.register(cli, EVERYDAY, ("setup",))

@@ -323,6 +323,11 @@ class PreparedHub:
         if self.control_sock is not None:
             fingerprint = format_fingerprint(public_key_fingerprint(self.key.public_key()))
             typer.echo(f"Helpers connect to port {config.control.port}; hub key fingerprint:\n  {fingerprint}")
+            from .hub.runtime import join_addresses
+
+            join = join_addresses(config.control.host, config.control.port)
+            if join:
+                typer.echo(f"Add a helper PC: `uo pair --helper` here, then `uo join <code> --hub {join[0]}` on it")
         typer.echo(
             f"Try it: curl {config.frontdoor_url}/api/tags   (and `ultraollama power status` in another terminal)"
         )

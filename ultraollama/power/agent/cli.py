@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import sys
 from collections import deque
 from pathlib import Path
@@ -62,6 +63,51 @@ def _load_agent(config_dir: Path) -> Any:
     except ConfigError as exc:
         typer.secho(f"Config error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from None
+
+
+def _token_in_environment() -> bool:
+    from ..core.auth import LEGACY_TOKEN_ENV, TOKEN_ENV
+
+    return bool(os.environ.get(TOKEN_ENV) or os.environ.get(LEGACY_TOKEN_ENV))
+
+
+def parse_token(text: str) -> str:
+    """The token from what was pasted: the bare token, or the whole ``ULTRAOLLAMA_TOKEN="..."`` line."""
+    from ..core.auth import LEGACY_TOKEN_ENV, TOKEN_ENV
+
+    text = text.strip().removeprefix("export ").strip()
+    name, sep, value = text.partition("=")
+    if sep and name.strip() in (TOKEN_ENV, LEGACY_TOKEN_ENV):
+        text = value.strip()
+    return text.strip().strip("'\"").strip()
+
+
+def ask_for_credential(env_path: Path, problem: str | None) -> tuple[Any, str | None, str | None]:
+    """Ask (hidden) for a pairing code or link, or the cluster token: no file to create by hand.
+
+    Returns ``(pairing, token, problem)``: a pairing to join with, or a token saved owner-only in ``.env``.
+    """
+    from ..core.auth import token_weakness
+    from ..files import token_problem, write_token
+    from ..hub.helper_pairing import PairingError, parse_join
+
+    typer.echo(
+        f"{problem}.\nOn the hub, run `uo pair --helper` and paste the code or link it shows here "
+        "(or the cluster token from `ultraollama power token show`). It won't be shown."
+    )
+    pasted = typer.prompt("Code, link or token", hide_input=True, default="", show_default=False).strip()
+    try:
+        return parse_join(pasted), None, None
+    except PairingError:
+        pass
+    token = parse_token(pasted)
+    weakness = token_weakness(token) if token else "is empty"
+    if weakness:
+        return None, None, f"That isn't a pairing code or link, and as a token it {weakness}"
+    write_token(env_path, token)
+    typer.secho(f"Saved in {env_path} (only you can read it).", fg=typer.colors.GREEN)
+    saved, problem = token_problem(env_path)
+    return None, saved, problem
 
 
 def parse_hub_address(value: str, default_port: int) -> tuple[str, int]:
@@ -150,10 +196,14 @@ def run_agent(
     if name:
         cfg.agent.name = name
     token, problem = token_problem(cfg.env_path)
+    if pairing is None and (problem or token is None) and sys.stdin.isatty() and not _token_in_environment():
+        pairing, token, problem = ask_for_credential(cfg.env_path, problem)
+        if pairing is not None and pairing.address:
+            address, port = pairing.address, pairing.port
     if pairing is None and (problem or token is None):
         typer.secho(
-            f"{problem}. Pair this helper (on the hub: ultraollama power nodes pair, then --join here), or "
-            f"run `ultraollama power token show` on the hub and put that line in {cfg.env_path}.",
+            f"{problem}. Pair this helper (on the hub: `uo pair --helper`, then `uo join <code> --hub <hub>` here), "
+            f"or run `ultraollama power token show` on the hub and put that line in {cfg.env_path}.",
             fg=typer.colors.RED,
             err=True,
         )

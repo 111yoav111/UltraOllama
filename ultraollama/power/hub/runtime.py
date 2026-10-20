@@ -223,6 +223,10 @@ class Hub:
 
     # ----- snapshot --------------------------------------------------------------------
 
+    def join_addresses(self) -> list[str]:
+        """What helpers pass to ``--hub``: this PC's LAN addresses (with the port if it isn't the default)."""
+        return join_addresses(self.config.control.host, self.config.control.port) if self.control is not None else []
+
     def warnings(self) -> list[str]:
         warnings = list(self.extra_warnings)
         warnings.extend(self.split.warnings())
@@ -344,9 +348,24 @@ class Hub:
                 "configured": self.config.control.enabled,
                 "port": self.control.port if self.control is not None and self.control.server else None,
                 "fingerprint": self.fingerprint,
+                "join": self.join_addresses(),
                 "bans": {ip: None if left is None else round(left) for ip, left in self.bans.active().items()},
             },
             "hub_hardware": {**self.local_static, "live": self.local_sample},
             "events": list(self.recent_events)[-20:],
             "warnings": self.warnings(),
         }
+
+
+def join_addresses(host: str, port: int) -> list[str]:
+    """This PC's private LAN addresses as a helper types them after ``--hub`` ([] when helpers can't reach it)."""
+    from ..agent.config import DEFAULT_HUB_PORT
+    from ..setup import lan_addresses
+
+    if is_loopback_host(host):
+        return []
+    try:
+        ips = lan_addresses()
+    except Exception:  # noqa: BLE001 - a hint, never a reason for status to fail
+        return []
+    return [ip if port == DEFAULT_HUB_PORT else f"{ip}:{port}" for ip in ips]

@@ -256,3 +256,14 @@ def test_sudo_timing_out_is_a_clean_error(monkeypatch):
     monkeypatch.setattr(subprocess, "run", slow)
     with pytest.raises(s.SetupError, match="didn't finish"):
         s.sudo_runner(s.Step("x", ("systemctl", "daemon-reload")))
+
+
+def test_lan_addresses_are_what_helpers_type():
+    assert s.lan_addresses(
+        {
+            "wlan0": [addr("192.168.1.21", "255.255.255.0")],
+            "enp3s0": [addr("192.168.1.20", "255.255.255.0")],
+            "docker0": [addr("172.17.0.1", "255.255.0.0")],
+            "lo": [addr("127.0.0.1", "255.0.0.0")],
+        }
+    ) == ["192.168.1.20", "192.168.1.21"]

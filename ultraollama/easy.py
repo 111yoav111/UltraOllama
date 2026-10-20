@@ -232,3 +232,54 @@ def run_doctor(config_path: Path | None) -> int:
         seen = {f.title for f in findings}
         findings += [f for f in gate_doc.run_all(config, config_path) if f.title not in seen]
     return report(findings)
+
+
+# ----- uo, on its own ------------------------------------------------------------------
+
+EVERYDAY = [
+    ("uo setup", "set this PC up as the hub (once)"),
+    ("uo serve", "run it"),
+    ("uo pair [--helper]", "pair a phone, laptop or browser (or a helper PC)"),
+    ("uo join <code> --hub <ip>", "make this PC a helper"),
+    ("uo status", "what is running, helpers and models"),
+    ("uo doctor", "check everything, with fixes"),
+    ("uo power models suggest", "which models your PCs can run together, and how fast"),
+]
+
+
+def next_steps() -> list[str]:
+    """What `uo` alone prints: where this PC is in the setup, the next step, and the everyday commands."""
+    from . import __version__
+    from .power.doctor import ollama_version, who_answers
+
+    lines = [f"UltraOllama {__version__}: pool your PCs into one Ollama, and use it securely from anywhere.", ""]
+    try:
+        config = load_config(None, program="power")
+    except ConfigError as exc:
+        return [*lines, f"Your config.toml has a problem: {exc}", "Fix it, or run `uo doctor` for details."]
+    base = config.config_dir
+    if (base / "config.toml").exists() or (base / "hub_key.pem").exists():
+        front = who_answers(config.frontdoor_url)
+        if front == "ollamapower":
+            remote = (
+                "`uo pair` pairs a phone or laptop" if config.gate.enabled else "`uo setup --remote` adds remote access"
+            )
+            step = f"It is running: `uo status` shows what it does; {remote}."
+        elif front == "ollama":
+            step = "Ollama still has port 11434: `uo setup` moves it next door, then `uo serve`."
+        elif ollama_version(config.ollama.url) is not None:
+            step = "Start it: `uo serve`."
+        else:
+            step = "Ollama isn't answering: start it, then `uo serve` (`uo doctor` checks it all)."
+    elif (base / "agent.toml").exists() or (base / "known_hub").exists():
+        step = "This PC is a helper: `uo agent` lends it to the hub."
+    else:
+        step = (
+            "Not set up yet. On the PC with Ollama: `uo setup`, then `uo serve`.\n"
+            "           On a PC that should help: `uo join <code> --hub <hub address>` "
+            "(the code from `uo pair --helper` on the hub)."
+        )
+    width = max(len(c) for c, _ in EVERYDAY) + 2
+    lines += [f"Next step: {step}", "", "Everyday commands:"]
+    lines += [f"  {command:{width}}{what}" for command, what in EVERYDAY]
+    return [*lines, "", "All commands: uo --help"]

@@ -164,3 +164,83 @@ def test_the_first_serve_sets_up_the_hub_instead_of_failing(home):
     assert first_run(config)
     assert (home / "config.toml").exists() and (home / ".env").exists()
     assert not first_run(load_config(None, program="power"))  # only once
+
+
+# ----- a helper without a credential asks for one ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        "abc123",
+        '  ULTRAOLLAMA_TOKEN="abc123"  ',
+        "export OLLAMAPOWER_TOKEN='abc123'",
+        "ULTRAOLLAMA_TOKEN=abc123",
+    ],
+)
+def test_a_pasted_token_line_or_bare_token_both_work(pasted):
+    from ultraollama.power.agent.cli import parse_token
+
+    assert parse_token(pasted) == "abc123"
+
+
+def test_the_helper_asks_once_for_a_code_link_or_token(tmp_path, monkeypatch):
+    from ultraollama.power.agent import cli as agent_cli
+    from ultraollama.power.files import load_token
+
+    env = tmp_path / ".env"
+    answers = iter(
+        [
+            "abcde-fgh23",
+            "ultraollama-helper://192.168.1.20:9000/#fp=" + "ab" * 32 + "&s=" + "x" * 43,
+            'ULTRAOLLAMA_TOKEN="' + "t" * 43 + '"',
+            "nope",
+        ]
+    )
+    monkeypatch.setattr(agent_cli.typer, "prompt", lambda *a, **k: next(answers))
+    pairing, token, problem = agent_cli.ask_for_credential(env, "no token")
+    assert pairing.secret == "ABCDEFGH23" and token is None and problem is None and not env.exists()
+    pairing, _, _ = agent_cli.ask_for_credential(env, "no token")
+    assert (pairing.address, pairing.port) == ("192.168.1.20", 9000)
+    pairing, token, problem = agent_cli.ask_for_credential(env, "no token")
+    assert pairing is None and token == "t" * 43 and problem is None
+    assert load_token(env, environ={}) == "t" * 43  # saved, owner-only
+    _, token, problem = agent_cli.ask_for_credential(env, "no token")
+    assert token is None and "isn't a pairing code" in problem
+
+
+# ----- the hub shows how a helper joins -------------------------------------------------
+
+
+def test_the_hub_names_the_address_helpers_type(monkeypatch):
+    from ultraollama.power import setup
+    from ultraollama.power.cli_common import control_text
+    from ultraollama.power.hub.runtime import join_addresses
+
+    monkeypatch.setattr(setup, "lan_addresses", lambda: ["192.168.1.20"])
+    assert join_addresses("0.0.0.0", 9000) == ["192.168.1.20"]
+    assert join_addresses("0.0.0.0", 9100) == ["192.168.1.20:9100"]
+    assert join_addresses("127.0.0.1", 9000) == []  # helpers can't reach a loopback control plane
+    text = control_text({"enabled": True, "port": 9000, "join": ["192.168.1.20"]})
+    assert "uo pair --helper" in text and "uo join <code> --hub 192.168.1.20" in text
+    assert control_text({"enabled": True, "port": 9000}) == "port 9000"
+
+
+# ----- uo, on its own ------------------------------------------------------------------
+
+
+def test_uo_alone_says_what_to_do_next(home):
+    result = run()
+    assert result.exit_code == 0
+    assert "Not set up yet" in result.output and "uo setup" in result.output and "uo join" in result.output
+    assert "uo --help" in result.output
+    home.mkdir(parents=True)
+    (home / "agent.toml").write_text("", encoding="utf-8")
+    assert "This PC is a helper" in run().output
+
+
+def test_uo_alone_shows_a_broken_config_instead_of_not_set_up(home):
+    home.mkdir(parents=True)
+    (home / "config.toml").write_text("[hub]\nport = 'not a number'\n", encoding="utf-8")
+    output = run().output
+    assert "has a problem" in output and "Not set up yet" not in output
