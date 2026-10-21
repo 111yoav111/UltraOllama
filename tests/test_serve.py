@@ -68,3 +68,22 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
     assert time.monotonic() - start < 20
     assert "front door" in out and "UltraOllama gate listening" in out and "forwards in-process to the hub" in out
     assert not _answers(hub + "/api/version") and not _answers(gate + "/me")
+
+
+def test_a_crashed_server_is_reported_not_a_quiet_exit(tmp_path: Path, fake_ollama, monkeypatch, capsys):
+    import typer
+
+    from ultraollama import serve
+    from ultraollama.power.hub.frontdoor.server import HubServer
+
+    async def crash(self, sockets=None):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(HubServer, "startup", crash)
+    config = tmp_path / "config.toml"
+    config.write_text(f'[ollama]\nurl = "{fake_ollama.url}"\n[hub]\nport = {free_port()}\n[control]\nenabled = false\n')
+    monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
+    with pytest.raises(typer.Exit) as exit_:
+        serve.serve(config, gate=False, no_tui=True, allow_root=True)
+    assert exit_.value.exit_code == 1
+    assert "ValueError: boom" in capsys.readouterr().err

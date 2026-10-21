@@ -111,7 +111,7 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
             where = "in-process to the hub" if the_hub is not None else f"to {config.gate_upstream}"
             typer.echo(f"The gate forwards {where}.")
 
-    async def main() -> None:
+    async def main() -> list[Exception]:
         running_hub = await the_hub.start() if the_hub is not None else None
         running_gate = None
         try:
@@ -156,11 +156,17 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
             await asyncio.wait([task for _, task in servers], return_when=asyncio.FIRST_COMPLETED)
             for server, _ in servers:
                 server.should_exit = True
-            await asyncio.gather(*(task for _, task in servers), return_exceptions=True)
+            results = await asyncio.gather(*(task for _, task in servers), return_exceptions=True)
         finally:
             if running_gate is not None:
                 await running_gate.stop()
             if running_hub is not None:
                 await running_hub.stop()
+        return [r for r in results if isinstance(r, Exception)]
 
-    asyncio.run(main())
+    # A server that dies must say so: in a TUI or a launcher's window, a quiet exit 0 looks like nothing ran.
+    errors = asyncio.run(main())
+    for exc in errors:
+        typer.secho(f"A server stopped with an error: {type(exc).__name__}: {exc}", fg=typer.colors.RED, err=True)
+    if errors:
+        raise typer.Exit(1)
