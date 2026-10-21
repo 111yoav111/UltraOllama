@@ -326,6 +326,22 @@ as it could use Ollama directly before.
   directories (no symlinks). A second instance using the same config
   directory is refused. There is no remote admin API. Admin actions are
   audited; device views never include token hashes.
+- **Admin GUI.** A page on `127.0.0.1` (port 11433), inside the `uo serve`
+  process; no setting puts it on another address. Every API call needs a
+  256-bit token made at startup, compared in constant time. The browser gets
+  it in the link's `#fragment`, which is never sent to a server, logged or put
+  in a Referer, and the page moves it to `sessionStorage` and out of the
+  address bar. `uo serve` and `uo gui` open the link through an owner-only
+  redirect file in `run/`, so it is never on a browser's command line (which
+  other local users can read); the plain link is printed only by
+  `uo gui --print`. There are no cookies, so other sites have nothing to
+  forge requests with, and no CORS headers. Requests whose Host isn't
+  `127.0.0.1:<port>` or `localhost:<port>` get nothing, not even the page, so
+  DNS rebinding learns nothing. The page has a strict CSP (`script-src 'self'`,
+  nothing from outside, no framing), inserts every remote-controlled string
+  (names, user agents, IPs, model names, logs) as text, never as HTML, and
+  only JSON bodies up to 64 KiB are read. Calls go to the same audited admin
+  services as the CLI. The token changes on every start.
 - **Admin TUI.** Runs inside the server process and acts only through the same
   audited admin services as the CLI; it has no network surface. Client-supplied
   text (device and helper names, user agents, paths, model names) is rendered
@@ -654,8 +670,8 @@ llama.cpp download); GeoIP is an offline database.
   nothing is stored server-side.
 - `ultraollama gate devices rotate` prints the new token on the owner's
   terminal; it must be delivered to the device out of band.
-- The admin channels write runtime files (`run/`, `gate-run/`) that are
-  removed on shutdown. They exist only because CLI commands need to reach the
+- The admin channels and the admin GUI write runtime files (`run/`,
+  `gate-run/`) that are removed on shutdown. They exist only because CLI commands need to reach the
   running servers.
 - Anyone who can act as your OS user can administer UltraOllama (by design).
 - On Windows, POSIX file modes don't apply; keys, tokens and admin secrets rely

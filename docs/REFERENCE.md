@@ -11,6 +11,7 @@ Everything in detail, one section per part. New here? Start with the
 - [Helpers](#helpers)
 - [Everything paired, in one list](#everything-paired-in-one-list)
 - [Lend and borrow](#lend-and-borrow)
+- [The admin GUI](#the-admin-gui)
 - [The admin TUI](#the-admin-tui)
 - [Split mode and the planner](#split-mode-and-the-planner)
 - [The front door](#the-front-door)
@@ -432,9 +433,48 @@ memory like every other usage counter, and starts from zero each day and after
 a restart. `ultraollama gate devices show <device>` shows today's bonus; the
 Devices tab's quota column includes it. Off by default (`lend_bonus = 0`).
 
+## The admin GUI
+
+`uo serve` opens the admin page in your browser, at `http://127.0.0.1:11433`.
+`uo gui` opens it again (in a new tab or the one you had), and
+`uo gui --print` prints the link instead, for example to reach it over
+`ssh -L 11433:127.0.0.1:11433`. It runs inside the `uo serve` process and does
+everything the TUI does, through the same admin services as the CLI:
+
+| Page | What it shows and does |
+|---|---|
+| Overview | warnings; the hub's GPU and CPU as a live waveform, its VRAM, CPU and RAM; requests, queue, helpers, devices and tokens today; loaded models; active requests; addresses, keys and fingerprints; recent events |
+| Helpers | every helper with its status, GPU, VRAM, link and tunnel. Click one: details, GPU/VRAM/CPU history, network and tunnel tests, pause/resume, kick, tunnel mode, revoke, forget |
+| Models | installed models, whether they fit, where they run and why; benchmark and first-load progress; stop split mode. Click one: benchmark, pin to split, always local, automatic, and what the planner knows |
+| Devices | paired devices with activity, IP, client, today's requests and token quota. Click one: details, IP history, rename, notes, suspend/resume, new token, ban its IP, revoke, and its limits and access |
+| Pair | a device (code, QR code, link and a countdown) or a helper PC (code, the `uo join` command, QR code and link) |
+| Activity | the hub's events, the gate's audit log and the server log, filterable |
+| Security | lockdown, and the one ban list |
+| Settings | the gate's runtime settings (until restart) |
+
+The number keys `1`-`8` switch pages and `/` jumps to the search box.
+Destructive actions ask first; lockdown is one button at the top of every page.
+
+Who can use it: the API needs the token in the link, a new random one every
+time `uo serve` starts. It reaches the browser in the link's `#` part (never
+sent over the network or written to a log) through an owner-only file in
+`run/`, never on a browser's command line. Other web pages can't read it, and
+the server answers only to `127.0.0.1` / `localhost` in the Host header. See
+[SECURITY.md](../SECURITY.md#owner-only-files-and-the-admin-channels).
+
+```toml
+[gui]
+enabled = true        # false: no admin page (the CLI still works)
+port = 11433          # always on 127.0.0.1
+open_browser = true   # only when this PC has a desktop, never over SSH
+```
+
+`uo serve --no-browser` doesn't open it; `uo serve --tui` shows the TUI below
+instead.
+
 ## The admin TUI
 
-`ultraollama serve` with both parts shows one window:
+`ultraollama serve --tui` with both parts shows one window:
 
 | Key | Tab | What it shows |
 |---|---|---|
@@ -780,6 +820,7 @@ every key with its default, all of them optional, and unknown keys are rejected:
 | `[limits]` | defaults for newly paired devices, and lend and borrow |
 | `[bans]` | the one ban policy for both doors |
 | `[notify]` `[geoip]` `[logging]` | notifications, country filtering, logs |
+| `[gui]` | the admin page in your browser: on/off, port (always loopback), opening it |
 
 Every value can be overridden with `ULTRAOLLAMA_<SECTION>__<KEY>` env vars,
 e.g. `ULTRAOLLAMA_HUB__MAX_CONCURRENCY=2` or `ULTRAOLLAMA_GATE__PORT=9443`
@@ -811,7 +852,7 @@ ultraollama gate service uninstall
 
 The service runs the gate alone, as your normal user, headless; manage it
 with the [CLI commands](#managing-devices-from-the-cli). For the hub (and the
-gate with it), run `ultraollama serve --no-tui` from your init system or a
+gate with it), run `ultraollama serve --no-browser` from your init system or a
 start script. Every server command refuses to run as root/Administrator unless
 you pass `--allow-root`. In Tailscale mode on Linux, allow your user to fetch
 certificates once with `sudo tailscale set --operator=$USER`.

@@ -87,6 +87,7 @@ In detail, in [`docs/REFERENCE.md`](docs/REFERENCE.md):
 - [Helpers](docs/REFERENCE.md#helpers)
 - [Everything paired, in one list](docs/REFERENCE.md#everything-paired-in-one-list)
 - [Lend and borrow](docs/REFERENCE.md#lend-and-borrow)
+- [The admin GUI](docs/REFERENCE.md#the-admin-gui)
 - [The admin TUI](docs/REFERENCE.md#the-admin-tui)
 - [Split mode and the planner](docs/REFERENCE.md#split-mode-and-the-planner)
 - [The front door](docs/REFERENCE.md#the-front-door)
@@ -145,9 +146,10 @@ per-device limits and instant revocation.
   certificates.
 - **The helper's owner decides.** Lending caps, a schedule, pause, and stepping
   back automatically when the owner starts a game or a render.
-- **One admin TUI** for devices, helpers, models, the queue, bans and logs, with a
-  one-key lockdown that blocks remote devices **and** pauses lending. A full
-  CLI and a headless mode too.
+- **One admin GUI in your browser** for devices, helpers, models, pairing (QR
+  codes included), the queue, bans and logs, with a one-click lockdown that
+  blocks remote devices **and** pauses lending. It runs on this PC only. A
+  terminal UI, a full CLI and a headless mode too.
 - **Automated protection.** One ban list for both doors, optional country
   filtering and notifications. Logs hold metadata only, never prompts or
   answers.
@@ -231,7 +233,7 @@ Check it worked with `ultraollama version`.
 
 ```bash
 uo setup     # config, cluster token and hub key; moves Ollama to port 11435; opens port 9000 to your LAN; checks it all
-uo serve     # start it (terminal UI; --no-tui for plain logs)
+uo serve     # start it; opens the admin GUI in your browser (`uo gui` opens it again)
 ```
 
 `uo setup` is `ultraollama power init`, `ultraollama power setup` and
@@ -320,8 +322,8 @@ enabled = true
 mode = "tailscale"     # the easiest: no router ports, and a real certificate
 ```
 
-Restart `uo serve`. Then press `p` in the TUI, or run `uo pair` in another
-terminal, and scan the QR code, open the link, or type the code on your device.
+Restart `uo serve`. Then click **Pair** in the admin GUI, or run `uo pair` in
+another terminal, and scan the QR code, open the link, or type the code on your device.
 See [Network access](docs/REFERENCE.md#network-access) for the other modes; `uo doctor` checks
 the gate's setup too.
 
@@ -489,6 +491,7 @@ not in a public issue.
 | gate | `/api/*` | device token | Ollama native API ([allowlisted endpoints](docs/REFERENCE.md#using-the-api) only), to the hub in-process |
 | gate | `/v1/*` | device token | OpenAI-compatible API ([allowlisted endpoints](docs/REFERENCE.md#using-the-api) only) |
 | hub front door | everything | none, loopback only | this PC's clients, with Ollama's host and origin checks |
+| admin GUI (127.0.0.1:11433) | `GET /` and its files, `POST /api` | the API needs the token in the link `uo gui` opens | loopback only, Host checked; the admin page for this PC's owner |
 | control plane (:9000) | encrypted protocol | cluster token or a helper's own token, pinned hub key | LAN (and tailnet with remote helpers) only |
 | helper relay (:9001) | TLS 1.3, per-session certificates | the hub's address and certificate | only while a split session runs |
 
@@ -558,7 +561,7 @@ finding comes with a fix. `ultraollama power logs` shows the hub's event log.
 | `502 upstream unavailable` | Ollama (or the hub) isn't running. Start it. |
 | `doctor` says Ollama is exposed | Set `OLLAMA_HOST=127.0.0.1` (port 11435 with a hub) and restart Ollama. |
 | `401` or "Not signed in" after a restart | All device state is in memory. Open pairing and pair the device again. With mTLS, delete the old certificate from the device first. |
-| `429 rate limit exceeded` / `daily token quota used up` / `monthly token quota used up` | The device hit its limits. Raise them with `l` in the TUI or `ultraollama gate devices limits`. |
+| `429 rate limit exceeded` / `daily token quota used up` / `monthly token quota used up` | The device hit its limits. Raise them on the device's page in the admin GUI, or with `ultraollama gate devices limits`. |
 | `403` naming `--allow-split` | The model needs split mode and the device isn't allowed it: `ultraollama gate devices limits <device> --allow-split`. |
 | `503 server busy, try again shortly` | The pool was busy for longer than `gate.queue_timeout`. See `OLLAMA_NUM_PARALLEL` and `gate.max_upstream_concurrency`. |
 | `503 server unavailable` | Lockdown is on. Run `ultraollama gate lockdown off`. |
