@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -36,7 +37,8 @@ def _answers(url: str) -> bool:
 # The defaults (TLS and the control plane on) too: the gate's TLS startup once broke the hub's plain listeners.
 @pytest.mark.parametrize("tls", [False, True])
 def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_ollama, tls: bool):
-    hub_port, gate_port = free_port(), free_port()
+    hub_port, gate_port, gui_port = free_port(), free_port(), free_port()
+    gui = f"[gui]\nport = {gui_port}\nopen_browser = false\n" if tls else "[gui]\nenabled = false\n"
     control = f'[control]\nhost = "127.0.0.1"\nport = {free_port()}\n' if tls else "[control]\nenabled = false\n"
     (tmp_path / "config.toml").write_text(
         f'[ollama]\nurl = "{fake_ollama.url}"\n'
@@ -44,6 +46,7 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
         f"{control}"
         f"[gate]\nenabled = true\nport = {gate_port}\n"
         f'[tls]\nmode = "{"self-signed" if tls else "off"}"\n'
+        f"{gui}"
     )
     env = {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path)}
     proc = subprocess.Popen(
@@ -59,6 +62,17 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
         assert up, "doors not up"
         assert httpx.get(hub + "/api/tags", timeout=5).status_code == 200  # this machine's clients
         assert httpx.get(gate + "/api/tags", timeout=5, verify=False).status_code == 401  # devices need a token
+        link = tmp_path / "run" / "gui.json"
+        if tls:  # the admin GUI: its page for anyone here, its API only with the link's token
+            gui_url = f"http://127.0.0.1:{gui_port}"
+            assert httpx.get(gui_url + "/", timeout=5).status_code == 200
+            call = {"part": "hub", "cmd": "status"}
+            assert httpx.post(gui_url + "/api", json=call, timeout=5).status_code == 401
+            token = json.loads(link.read_text())["url"].split("#k=")[1]
+            r = httpx.post(gui_url + "/api", json=call, headers={"Authorization": "Bearer " + token}, timeout=5)
+            assert r.status_code == 200 and r.json()["result"]["frontdoor"]["url"] == hub
+        else:
+            assert not link.exists()
         proc.send_signal(signal.SIGINT)
         start = time.monotonic()
         out, _ = proc.communicate(timeout=30)
@@ -68,6 +82,7 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
     assert time.monotonic() - start < 20
     assert "front door" in out and "UltraOllama gate listening" in out and "forwards in-process to the hub" in out
     assert not _answers(hub + "/api/version") and not _answers(gate + "/me")
+    assert not (tmp_path / "run" / "gui.json").exists()  # the link dies with the process
 
 
 def test_a_crashed_server_is_reported_not_a_quiet_exit(tmp_path: Path, fake_ollama, monkeypatch, capsys):
@@ -81,7 +96,10 @@ def test_a_crashed_server_is_reported_not_a_quiet_exit(tmp_path: Path, fake_olla
 
     monkeypatch.setattr(HubServer, "startup", crash)
     config = tmp_path / "config.toml"
-    config.write_text(f'[ollama]\nurl = "{fake_ollama.url}"\n[hub]\nport = {free_port()}\n[control]\nenabled = false\n')
+    config.write_text(
+        f'[ollama]\nurl = "{fake_ollama.url}"\n[hub]\nport = {free_port()}\n[control]\nenabled = false\n'
+        "[gui]\nenabled = false\n"
+    )
     monkeypatch.setenv("ULTRAOLLAMA_CONFIG_DIR", str(tmp_path))
     with pytest.raises(typer.Exit) as exit_:
         serve.serve(config, gate=False, no_tui=True, allow_root=True)

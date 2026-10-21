@@ -208,13 +208,36 @@ def serve(
     hub: bool = typer.Option(
         True, "--hub/--no-hub", help="Run the hub (off: the gate alone, forwarding over loopback)"
     ),
-    no_tui: bool = typer.Option(False, "--no-tui", help="Run headless with plain logs"),
+    tui: bool = typer.Option(False, "--tui", help="The admin screens in this terminal instead of the browser"),
+    browser: bool = typer.Option(True, "--browser/--no-browser", help="Open the admin GUI in the browser"),
+    no_tui: bool = typer.Option(False, "--no-tui", help="Plain logs only (the default; kept for scripts)", hidden=True),
     allow_root: bool = typer.Option(False, "--allow-root", help="Run even as root/Administrator (not recommended)"),
 ) -> None:
     """Run this PC's part: the hub, and the gate in front of it when enabled (one process)."""
     from .serve import serve as run
 
-    run(config_path, gate, no_tui, allow_root, hub)
+    run(config_path, gate, no_tui, allow_root, hub, tui=tui, browser=browser)
+
+
+@cli.command(rich_help_panel=EVERYDAY)
+def gui(
+    config_path: Path | None = typer.Option(None, "--config", "-c", help="Path to config.toml", dir_okay=False),
+    print_link: bool = typer.Option(False, "--print", help="Print the link instead (e.g. for `ssh -L`)"),
+) -> None:
+    """Open the admin GUI of the running `uo serve` in your browser."""
+    from .common.cli import load_or_exit
+    from .common.ipc import run_dir
+    from .config import load_config
+    from .gui import LINK_FILE, OPEN_FILE, open_page, read_link
+
+    config = load_or_exit(load_config, config_path)
+    directory = run_dir(config.config_dir)
+    link = read_link(directory / LINK_FILE)
+    if link is None:
+        typer.secho("The admin GUI isn't running. Start it with `uo serve`.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(3)
+    if print_link or not open_page(directory / OPEN_FILE):
+        typer.echo(link)
 
 
 easy.register(cli, EVERYDAY, ("pair", "join", "status", "doctor"))

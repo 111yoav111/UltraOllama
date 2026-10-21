@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 from collections import deque
 from pathlib import Path
@@ -27,7 +28,10 @@ import typer
 
 from .common.cli import show_notes
 from .common.inproc import InProcessTransport
+from .common.ipc import run_dir
 from .config import ENV_PREFIX, Config, ConfigError, default_config_dir, legacy_config_dir, load_config
+from .gui import HOST as GUI_HOST
+from .gui import LINK_FILE, OPEN_FILE, open_page
 
 
 def load(config_path: Path | None) -> tuple[Config, bool]:
@@ -76,11 +80,21 @@ def link_lockdown(state: Any, hub: Any) -> None:
     state.on_lockdown_change = changed
 
 
-def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root: bool, hub: bool = True) -> None:
+def serve(
+    config_path: Path | None,
+    gate: bool | None,
+    no_tui: bool,
+    allow_root: bool,
+    hub: bool = True,
+    tui: bool = False,
+    browser: bool = True,
+) -> None:
+    """``tui``: the terminal admin screens. Otherwise plain logs here, and the admin GUI in the browser."""
     from .gate.__main__ import prepare as prepare_gate
     from .power.__main__ import _run_hub_tui, prepare_hub
     from .power.cli_common import configure_logging, refuse_root
 
+    tui = tui and not no_tui
     config, gate_setup = load(config_path)
     if hub and config_path is None and first_run(config):
         config, gate_setup = load(config_path)
@@ -90,20 +104,24 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
         raise typer.Exit(2)
     refuse_root(allow_root, "hub")
     log_lines: deque[str] = deque(maxlen=200)
-    configure_logging(config.logging.level, None if no_tui else log_lines)
+    with_gui = config.gui.enabled and not tui
+    configure_logging(config.logging.level, log_lines if tui or with_gui else None, echo=not tui)
 
     the_hub = prepare_hub(config, gate_in_front=run_gate) if hub else None
     the_gate = None
     if run_gate:
         transport = InProcessTransport(the_hub.app) if the_hub is not None else None
         bans = the_hub.hub.bans if the_hub is not None else None
-        the_gate = prepare_gate(config, no_tui, log_lines, upstream_transport=transport, ban_list=bans)
+        the_gate = prepare_gate(config, not tui, log_lines, upstream_transport=transport, ban_list=bans)
         if the_hub is not None:
             from .identities import Identities
 
             link_lockdown(the_gate.state, the_hub.hub)
             the_gate.admin.identities = Identities(the_gate.admin, the_hub.hub)
-    if no_tui:
+    the_gui = gui_server = gui_sock = None
+    if with_gui:
+        the_gui, gui_server, gui_sock = prepare_gui(config, the_hub, the_gate, log_lines)
+    if not tui:
         if the_hub is not None:
             the_hub.print_banner()
         if the_gate is not None:
@@ -114,17 +132,27 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
     async def main() -> list[Exception]:
         running_hub = await the_hub.start() if the_hub is not None else None
         running_gate = None
+        link_files: Path | None = None
         try:
             running_gate = await the_gate.start() if the_gate is not None else None
             servers = [(p.server, r.server_task) for p, r in ((the_hub, running_hub), (the_gate, running_gate)) if r]
-            if not no_tui:
+            if the_gui is not None:
+                servers.append((gui_server, asyncio.ensure_future(gui_server.serve(sockets=[gui_sock]))))
+                link_files = run_dir(config.config_dir)
+                page = the_gui.write_link(link_files)
+                opened = browser and config.gui.open_browser and open_page(page)
+                typer.echo(
+                    f"Admin GUI on http://{GUI_HOST}:{config.gui.port}: "
+                    + ("opened in your browser; `uo gui` opens it again." if opened else "`uo gui` opens it.")
+                )
+            if tui:
                 from .gate.__main__ import run_tui_or_go_headless
 
                 if the_hub is not None and the_gate is not None:
                     from .pool_tui import PoolTUI
                     from .power.admin.service import Admin as HubAdmin
 
-                    tui = PoolTUI(
+                    pool = PoolTUI(
                         the_gate.admin,
                         HubAdmin(the_hub.hub),
                         services=running_hub.server_task,
@@ -133,7 +161,7 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
                         ollama_url=config.gate_upstream,
                     )
                     await run_tui_or_go_headless(
-                        tui, the_hub.server, running_hub.server_task, log_lines, "ultraollama gate|power ..."
+                        pool, the_hub.server, running_hub.server_task, log_lines, "ultraollama gate|power ..."
                     )
                 elif the_hub is not None:
                     await _run_hub_tui(
@@ -142,7 +170,7 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
                 else:
                     from .gate.tui.app import GateTUI
 
-                    tui = GateTUI(
+                    gate_tui = GateTUI(
                         the_gate.admin,
                         services=running_gate.server_task,
                         warnings=the_gate.warnings,
@@ -150,14 +178,16 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
                         ollama_url=config.gate_upstream,
                     )
                     await run_tui_or_go_headless(
-                        tui, the_gate.server, running_gate.server_task, log_lines, "ultraollama gate ..."
+                        gate_tui, the_gate.server, running_gate.server_task, log_lines, "ultraollama gate ..."
                     )
-            # When one stops (Ctrl+C, the TUI's quit, a crash), stop the other too.
+            # When one stops (Ctrl+C, the TUI's quit, a crash), stop the others too.
             await asyncio.wait([task for _, task in servers], return_when=asyncio.FIRST_COMPLETED)
             for server, _ in servers:
                 server.should_exit = True
             results = await asyncio.gather(*(task for _, task in servers), return_exceptions=True)
         finally:
+            if link_files is not None:
+                remove_link(link_files)
             if running_gate is not None:
                 await running_gate.stop()
             if running_hub is not None:
@@ -170,3 +200,41 @@ def serve(config_path: Path | None, gate: bool | None, no_tui: bool, allow_root:
         typer.secho(f"A server stopped with an error: {type(exc).__name__}: {exc}", fg=typer.colors.RED, err=True)
     if errors:
         raise typer.Exit(1)
+
+
+def prepare_gui(config: Config, the_hub: Any, the_gate: Any, log_lines: deque[str]) -> tuple[Any, Any, Any]:
+    """The admin GUI over whichever parts run here; exits with a clear message on a busy port."""
+    from .common.netsock import address_in_use
+    from .gui import Gui, build_server
+
+    hub_admin = None
+    if the_hub is not None:
+        from .power.admin.service import Admin as HubAdmin
+
+        hub_admin = HubAdmin(the_hub.hub)
+    the_gui = Gui(
+        config.gui.port,
+        gate_admin=the_gate.admin if the_gate is not None else None,
+        hub_admin=hub_admin,
+        log_lines=log_lines,
+        ollama_url=None if the_hub is not None else config.gate_upstream,
+        gate_warnings=the_gate.warnings if the_gate is not None else [],
+    )
+    try:
+        server, sock = build_server(the_gui)
+    except OSError as exc:
+        why = "the port is in use (another `uo serve`?)" if address_in_use(exc) else str(exc)
+        typer.secho(
+            f"Cannot start the admin GUI on {GUI_HOST}:{config.gui.port}: {why}. "
+            "Set gui.port, or gui.enabled = false, in config.toml.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(1) from None
+    return the_gui, server, sock
+
+
+def remove_link(directory: Path) -> None:
+    for name in (LINK_FILE, OPEN_FILE):
+        with contextlib.suppress(OSError):
+            (directory / name).unlink()

@@ -188,3 +188,8 @@ file_backups = 5
 audit_size = 5000            # audit log entries kept
 request_log_size = 5000      # request log entries kept
 log_content = false          # reserved: prompts and responses are never logged
+
+[gui]                        # the admin GUI in your browser; always on 127.0.0.1, never on the network
+enabled = true
+port = 11433
+open_browser = true          # `uo serve` opens it when this PC has a desktop (never over SSH)

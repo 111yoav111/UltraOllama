@@ -105,6 +105,7 @@ jobs:
               ("ultraollama.power.llamacpp", "pins.json"),
               ("ultraollama.power.hub", "catalog.json"),
               ("ultraollama.power.tui", "power.tcss"),
+              *(("ultraollama.gui", n) for n in ("index.html", "gui.js", "gui.css", "bg.svg", "favicon.svg")),
           ]:
               assert resources.files(pkg).joinpath(name).is_file(), f"{pkg}/{name} missing from the wheel"
           EOF

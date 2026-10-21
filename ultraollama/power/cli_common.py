@@ -113,15 +113,17 @@ class BufferHandler(logging.Handler):
             self.handleError(record)
 
 
-def configure_logging(level: str, buffer: Any = None) -> None:
-    """Headless: plain lines on stderr. With a TUI: into ``buffer`` instead."""
+def configure_logging(level: str, buffer: Any = None, echo: bool = False) -> None:
+    """Headless: plain lines on stderr. With a TUI: into ``buffer`` instead. ``echo``: both (the GUI's log view)."""
     fmt = "%(asctime)s %(levelname)s %(name)s: %(message)s"
-    if buffer is None:
-        logging.basicConfig(level=level.upper(), format=fmt, force=True)
-    else:
-        handler = BufferHandler(buffer)
-        handler.setFormatter(logging.Formatter(fmt, "%H:%M:%S"))
-        logging.basicConfig(level=level.upper(), handlers=[handler], force=True)
+    handlers: list[logging.Handler] = []
+    if buffer is None or echo:
+        handlers.append(logging.StreamHandler())
+        handlers[-1].setFormatter(logging.Formatter(fmt))
+    if buffer is not None:
+        handlers.append(BufferHandler(buffer))
+        handlers[-1].setFormatter(logging.Formatter(fmt, "%H:%M:%S"))
+    logging.basicConfig(level=level.upper(), handlers=handlers, force=True)
     for noisy in ("httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 

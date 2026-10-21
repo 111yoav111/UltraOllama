@@ -342,6 +342,16 @@ class LoggingConfig:
     log_content: bool = False
 
 
+@dataclass
+class GuiConfig:
+    """The admin GUI in the browser (see gui/__init__.py). Always on 127.0.0.1, never reachable from the network."""
+
+    enabled: bool = True
+    port: int = 11433
+    # `uo serve` opens it in the browser when this PC has a desktop (never over SSH).
+    open_browser: bool = True
+
+
 SECTIONS = (
     "ollama",
     "hub",
@@ -358,6 +368,7 @@ SECTIONS = (
     "notify",
     "geoip",
     "logging",
+    "gui",
 )
 
 
@@ -378,6 +389,7 @@ class Config:
     notify: NotifyConfig = field(default_factory=NotifyConfig)
     geoip: GeoIPConfig = field(default_factory=GeoIPConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
+    gui: GuiConfig = field(default_factory=GuiConfig)
     config_dir: Path = field(default_factory=default_config_dir)
     # What the loader had to translate from before the merge, for the CLI to show.
     notes: list[str] = field(default_factory=list, compare=False, repr=False)
@@ -388,6 +400,8 @@ class Config:
         b = self.bans
         if b.failures < 1 or b.window_seconds < 1 or b.ban_seconds < 1 or b.max_ban_seconds < b.ban_seconds:
             raise ConfigError("bans: failures, window_seconds and ban_seconds must be positive; max >= ban_seconds")
+        if not (1 <= self.gui.port <= 65535):
+            raise ConfigError(f"gui.port out of range: {self.gui.port}")
         lg = self.logging
         lg.level = lg.level.lower()
         if lg.level not in ("debug", "info", "warning", "error"):
