@@ -465,7 +465,7 @@ class Admin:
             raise AdminError("event must be text")
         entries = [e for e in self.state.audit_log if event is None or e.event.startswith(event)]
         return [
-            {"ts": e.ts, "event": e.event, "ip": e.ip, "device_id": e.device_id, "detail": e.detail}
+            {"seq": e.seq, "ts": e.ts, "event": e.event, "ip": e.ip, "device_id": e.device_id, "detail": e.detail}
             for e in entries[-limit:]
         ]
 
