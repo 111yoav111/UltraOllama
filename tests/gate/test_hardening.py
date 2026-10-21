@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import socket
 import threading
@@ -260,3 +261,23 @@ def test_silent_tls_client_is_dropped(fake_ollama, tmp_path, monkeypatch):
             assert time.monotonic() - start < 3
     finally:
         server.stop()
+
+
+async def test_tls_startup_leaves_plain_listeners_alone(tmp_path, monkeypatch):
+    """`uo serve` starts the hub's plain listeners on the same loop while the gate's TLS one starts."""
+    import uvicorn
+
+    from ultraollama.gate.server import runner
+
+    plain: list[asyncio.Server] = []
+
+    async def startup(self, sockets=None):
+        plain.append(await asyncio.start_server(lambda r, w: None, "127.0.0.1", 0))
+
+    monkeypatch.setattr(uvicorn.Server, "startup", startup)
+    config = uvicorn.Config(lambda: None)
+    config.ssl = object()  # only checked for None
+    await runner.GateServer(config, None).startup()  # type: ignore[arg-type]
+    assert "create_server" not in asyncio.get_running_loop().__dict__
+    plain[0].close()
+    await plain[0].wait_closed()

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import functools
 import logging
 import signal
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 from urllib.parse import urlsplit
 
 import uvicorn
@@ -66,8 +65,16 @@ class GateServer(uvicorn.Server):
         raise_fd_limit()
         loop = asyncio.get_running_loop()
         if self.config.ssl is not None:
-            # uvicorn doesn't expose ssl_handshake_timeout; pass it to the create_server it calls.
-            loop.create_server = functools.partial(loop.create_server, ssl_handshake_timeout=TLS_HANDSHAKE_TIMEOUT)  # type: ignore[method-assign]
+            # uvicorn doesn't expose ssl_handshake_timeout; pass it to the create_server it calls. The loop
+            # is shared (`uo serve` starts the hub's plain listeners meanwhile), so only TLS calls get it.
+            create_server = loop.create_server
+
+            def tls_create_server(*args: Any, **kwargs: Any) -> Any:
+                if kwargs.get("ssl") is not None:
+                    kwargs.setdefault("ssl_handshake_timeout", TLS_HANDSHAKE_TIMEOUT)
+                return create_server(*args, **kwargs)
+
+            loop.create_server = tls_create_server  # type: ignore[method-assign]
         try:
             await super().startup(sockets)
         finally:

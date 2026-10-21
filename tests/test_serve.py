@@ -26,21 +26,24 @@ def fake_ollama():
 
 def _answers(url: str) -> bool:
     try:
-        httpx.get(url, timeout=1)
+        httpx.get(url, timeout=1, verify=False)
         return True
     except httpx.HTTPError:
         return False
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="sends SIGINT")
-def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_ollama):
+# The defaults (TLS and the control plane on) too: the gate's TLS startup once broke the hub's plain listeners.
+@pytest.mark.parametrize("tls", [False, True])
+def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_ollama, tls: bool):
     hub_port, gate_port = free_port(), free_port()
+    control = f'[control]\nhost = "127.0.0.1"\nport = {free_port()}\n' if tls else "[control]\nenabled = false\n"
     (tmp_path / "config.toml").write_text(
         f'[ollama]\nurl = "{fake_ollama.url}"\n'
         f"[hub]\nport = {hub_port}\n"
-        "[control]\nenabled = false\n"
+        f"{control}"
         f"[gate]\nenabled = true\nport = {gate_port}\n"
-        '[tls]\nmode = "off"\n'
+        f'[tls]\nmode = "{"self-signed" if tls else "off"}"\n'
     )
     env = {**os.environ, "ULTRAOLLAMA_CONFIG_DIR": str(tmp_path)}
     proc = subprocess.Popen(
@@ -51,11 +54,11 @@ def test_serve_runs_the_hub_and_the_gate_in_one_process(tmp_path: Path, fake_oll
         text=True,
     )
     try:
-        hub, gate = f"http://127.0.0.1:{hub_port}", f"http://127.0.0.1:{gate_port}"
+        hub, gate = f"http://127.0.0.1:{hub_port}", f"http{'s' if tls else ''}://127.0.0.1:{gate_port}"
         up = wait_for(lambda: _answers(hub + "/api/version") and _answers(gate + "/me"), 45)  # cold runners are slow
         assert up, "doors not up"
         assert httpx.get(hub + "/api/tags", timeout=5).status_code == 200  # this machine's clients
-        assert httpx.get(gate + "/api/tags", timeout=5).status_code == 401  # devices need a token
+        assert httpx.get(gate + "/api/tags", timeout=5, verify=False).status_code == 401  # devices need a token
         proc.send_signal(signal.SIGINT)
         start = time.monotonic()
         out, _ = proc.communicate(timeout=30)
