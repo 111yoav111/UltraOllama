@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import subprocess
+import sys
 import types
 
 import pytest
@@ -204,6 +205,7 @@ def test_apply_refuses_root(tmp_path, monkeypatch):
         apply_setup_plan(plan, yes=True, print_only=False, adding=True, record_dir=tmp_path, record_name=s.AGENT_RECORD)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux firewall and sudo")
 def test_apply_records_exactly_and_print_runs_nothing(tmp_path, monkeypatch, user, capsys):
     plan = s.Plan(steps=s.firewall_steps("ufw", [(LAN, 9001)]), firewall="ufw", rules=[(LAN, 9001)])
     sudo = FakeSudo()
@@ -249,6 +251,7 @@ def test_an_uninstall_that_fails_half_way_can_be_run_again(tmp_path, monkeypatch
     assert not (tmp_path / s.RECORD).exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux firewall and sudo")
 def test_sudo_timing_out_is_a_clean_error(monkeypatch):
     def slow(*args, **kwargs):
         raise subprocess.TimeoutExpired(args, 1)
