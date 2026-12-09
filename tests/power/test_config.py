@@ -145,9 +145,7 @@ def test_agent_example_is_the_default(tmp_path):
     from ultraollama.power import config as c
     from ultraollama.power.agent.config import AgentConfig, load_agent_config
 
-    root = Path(__file__).resolve().parents[2] / "docs" / "ollamapower"
     packaged = Path(c.__file__).parent / "agent.example.toml"
-    assert (root / "agent.example.toml").read_text() == packaged.read_text()
     loaded = load_agent_config(tmp_path, path=packaged)
     default = AgentConfig(config_dir=tmp_path)
     for section in ("hub", "agent", "lending", "llamacpp"):

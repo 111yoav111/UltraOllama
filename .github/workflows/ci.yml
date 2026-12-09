@@ -15,11 +15,11 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["**", "!**.md", "README.md", "docs/REFERENCE.md", "docs/ollamagate/README.md"]
+    paths: ["**", "!**.md", "README.md", "docs/REFERENCE.md"]
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["**", "!**.md", "README.md", "docs/REFERENCE.md", "docs/ollamagate/README.md"]
+    paths: ["**", "!**.md", "README.md", "docs/REFERENCE.md"]
   schedule:
     - cron: "17 6 3 * *"  # 06:17 UTC on the 3rd of each month
   workflow_dispatch:

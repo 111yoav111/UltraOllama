@@ -54,7 +54,7 @@ def test_bans_default_to_the_stricter_of_the_old_defaults():
 
 
 def test_ollamagate_example_still_loads(tmp_path):
-    cfg = load_config(ROOT / "docs" / "ollamagate" / "config.example.toml", env={})
+    cfg = load_config(ROOT / "tests" / "fixtures" / "ollamagate.config.toml", env={})
     assert cfg.gate.port == 8443 and cfg.bans.failures == 10  # the old file's own value
     assert cfg.gate.upstream == "" and cfg.gate_upstream == "http://127.0.0.1:11434"
     assert any("[server] is now [gate]" in n and "config migrate" in n for n in cfg.notes)
@@ -102,7 +102,7 @@ def test_a_file_in_ollamagates_old_dir_is_read_the_old_way(tmp_path, monkeypatch
 
 
 def test_ollamapower_example_still_loads():
-    cfg = load_config(ROOT / "docs" / "ollamapower" / "config.example.toml", env={})
+    cfg = load_config(ROOT / "tests" / "fixtures" / "ollamapower.config.toml", env={})
     assert (cfg.bans.failures, cfg.bans.ban_seconds, cfg.bans.max_ban_seconds) == (5, 600, 86400)
     assert any("control.ban_failures is now bans.failures" in n for n in cfg.notes)
 

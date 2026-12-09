@@ -275,7 +275,7 @@ cache makes later loads fast), so the hub notes it.
 
 The helper's owner controls lending in the agent TUI (`E`), with
 `ultraollama agent rules`, or in `agent.toml`
-([`docs/ollamapower/agent.example.toml`](ollamapower/agent.example.toml)
+([`ultraollama/power/agent.example.toml`](../ultraollama/power/agent.example.toml)
 lists every setting; `ultraollama agent example-config > agent.toml` in the
 config directory writes it):
 
@@ -880,10 +880,7 @@ helper agent), `ultraollama/common/` (what both use), and at the top
 Project docs: [`docs/BENCHMARKS.md`](BENCHMARKS.md) (real measurements),
 [`docs/FIELD_TEST.md`](FIELD_TEST.md) (the first two-PC run: what broke,
 what is open), [`docs/DESIGN_V2.md`](DESIGN_V2.md) (pooling any PC: RAM,
-MoE, speculative decoding, tensor split), [`docs/STYLE_NOTES.md`](STYLE_NOTES.md)
-(conventions), [`SECURITY.md`](../SECURITY.md). The two projects' last READMEs and security notes
-are kept in [`docs/ollamagate/`](ollamagate/) and
-[`docs/ollamapower/`](ollamapower/).
+MoE, speculative decoding, tensor split), [`SECURITY.md`](../SECURITY.md).
 
 Built with [FastAPI](https://fastapi.tiangolo.com), [Uvicorn](https://www.uvicorn.org),
 [HTTPX](https://www.python-httpx.org), [Textual](https://textual.textualize.io)

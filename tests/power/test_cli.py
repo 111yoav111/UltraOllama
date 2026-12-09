@@ -42,12 +42,12 @@ def test_no_args_shows_help():
 
 
 def test_agent_example_config_prints_the_packaged_example():
-    from pathlib import Path
+    from importlib import resources
 
     result = run("agent", "example-config")
-    root = Path(__file__).resolve().parents[2] / "docs" / "ollamapower"
     assert result.exit_code == 0
-    assert result.output == (root / "agent.example.toml").read_text(encoding="utf-8")
+    packaged = resources.files("ultraollama.power").joinpath("agent.example.toml")
+    assert result.output == packaged.read_text(encoding="utf-8")
 
 
 def test_init_creates_everything_once(cfg_env):

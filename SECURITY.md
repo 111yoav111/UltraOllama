@@ -2,11 +2,7 @@
 
 UltraOllama lets your own devices reach your models from the internet, and
 lets other machines take part in running them, so it is built to fail closed.
-This file describes the threat model and what is (and isn't) protected. It
-merges OllamaGate's and OllamaPower's security notes (their last versions are
-in [`docs/ollamagate/SECURITY.md`](docs/ollamagate/SECURITY.md) and
-[`docs/ollamapower/SECURITY.md`](docs/ollamapower/SECURITY.md)) and adds what
-the merge changed.
+This file describes the threat model and what is (and isn't) protected.
 
 ## Threat model
 
