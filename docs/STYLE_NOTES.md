@@ -1,10 +1,7 @@
 # Style notes
 
-How UltraOllama is written. These notes started in OllamaPower, learned from
-[OllamaGate](https://github.com/111yoav111/OllamaGate) (which won every *style*
-question) and [DCP](https://github.com/111yoav111/Dynamic-Compute-Power) (the
-code it inherited); both projects now live here, so they describe all of it.
-If a case isn't covered, copy what the nearest code does.
+How UltraOllama is written. If a case isn't covered, copy what the nearest
+code does.
 
 ## Project layout
 
@@ -42,10 +39,9 @@ If a case isn't covered, copy what the nearest code does.
 | Admin IPC commands | dotted `noun.verb` strings | `devices.list`, `pairing.open`, `lockdown.set` |
 | Tests | `tests/<part>/test_<area>.py` (`gate/`, `power/`, `common/`), and `tests/test_<area>.py` for what spans parts | `tests/gate/test_policy.py`, `tests/test_pool_access.py` |
 
-DCP's names (`master`, `worker`, `ctrl_*`, `PACKET_FLAGS`) are translated to the
-spec's glossary: master → **hub**, worker → **node / helper / agent**. Wire-level
-enum *member* names keep DCP's `ctrl_hello` style so the protocol stays
-recognisable.
+Roles are the **hub** and its **helpers** (a helper's process is the **agent**;
+the hub calls it a **node**). Wire-level enum *member* names keep the
+`ctrl_hello` style so the protocol stays recognisable.
 
 ## Code style
 
@@ -58,14 +54,13 @@ recognisable.
 - Docstrings: one-line summary, then a short paragraph only where the behaviour
   is subtle. Comments are sparse and say *why*
   (`# Bind now, so "address in use" is reported before any TUI takes over`).
-  DCP's chatty comments are rewritten in this tone when code is ported.
 - Line length 120. `ruff check .` and `ruff format --check .` must pass (CI
   runs both).
 - Errors: one small exception class per concern (`ConfigError`, `AdminError`,
   `NotRunning`), raised with a message that tells the owner how to fix it.
   Broad `except Exception` only at process boundaries, always with
   `# noqa: BLE001 - <reason>`.
-- Never `print` from library code (DCP did); log instead. CLI output goes
+- Never `print` from library code; log instead. CLI output goes
   through `typer.echo` / `typer.secho`.
 - Logging uses `%`-style arguments (`log.warning("x failed: %s", exc)`), never
   f-strings, and logs exception *types* rather than messages when the message
@@ -131,8 +126,7 @@ recognisable.
   ids as the first 8 characters. Errors in red on stderr.
 - Exit codes: `0` ok, `1` command failed / doctor found an error, `2` bad
   config or usage, `3` the service isn't running.
-- `--json` and `--watch` are **spec additions** (OllamaGate has neither):
-  `--json` prints the same dict the admin channel returned, `--watch` reprints
+- `--json` prints the same dict the admin channel returned, `--watch` reprints
   the plain view in place.
 - Refuse to run as root/Administrator unless `--allow-root`.
 
@@ -152,7 +146,7 @@ OllamaGate is strict and fails closed; OllamaPower matches that:
 - `doctor` checks the real setup and prints `[OK]`/`[WARN]`/`[ERROR]` with a
   `fix:` line.
 - `SECURITY.md` states the threat model, what is protected, and the limits,
-  honestly; it is updated after every phase.
+  honestly, and is updated with every change that affects them.
 
 ## Tests
 
@@ -164,8 +158,7 @@ OllamaGate is strict and fails closed; OllamaPower matches that:
   `test_control_files_are_private`. Helpers like `wait_for(predicate)` instead
   of fixed sleeps.
 - Every review finding that gets fixed gets a regression test.
-- DCP's script-style tests (top-level asserts, `print("all good :)")`) are
-  rewritten as proper pytest functions.
+- Plain pytest functions, no script-style tests.
 
 ## Dependencies and CI
 
@@ -179,8 +172,7 @@ OllamaGate is strict and fails closed; OllamaPower matches that:
 
 ## README and docs
 
-- Plain headings, **no emoji headers** (DCP had them, OllamaGate dropped them;
-  OllamaGate wins). Emoji only as status legends.
+- Plain headings, no emoji headers. Emoji only as status legends.
 - Order: one-paragraph pitch, Requirements, Install, Run, feature sections with
   tables of keys/commands/settings, Configuration, What's exposed, Tests.
 - Honest about limits: say what doesn't work and why, right next to the
@@ -193,9 +185,6 @@ OllamaGate is strict and fails closed; OllamaPower matches that:
   ≤ 72 characters.
 - The body explains *why*, often as a short bullet list; review-fix commits
   list what the review found.
-- Phases are developed on a branch and merged with
-  `Merge Phase N: <summary>`.
 - Author and committer: `Yoav <197086229+111yoav111@users.noreply.github.com>`;
-  Claude is credited with a `Co-Authored-By: Claude ...` trailer (the owner's
-  rule, replacing the spec's original "no AI co-author trailers"). Still no
-  session links in commits, PRs or code.
+  Claude is credited with a `Co-Authored-By: Claude ...` trailer. No session
+  links in commits, PRs or code.

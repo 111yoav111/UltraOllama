@@ -881,10 +881,7 @@ Project docs: [`docs/BENCHMARKS.md`](BENCHMARKS.md) (real measurements),
 [`docs/FIELD_TEST.md`](FIELD_TEST.md) (the first two-PC run: what broke,
 what is open), [`docs/DESIGN_V2.md`](DESIGN_V2.md) (pooling any PC: RAM,
 MoE, speculative decoding, tensor split), [`docs/STYLE_NOTES.md`](STYLE_NOTES.md)
-(conventions), [`docs/DCP_REUSE.md`](DCP_REUSE.md) (what came from DCP and
-why), [`docs/MERGE_NOTES.md`](MERGE_NOTES.md) and
-[`docs/MERGE_LOG.md`](MERGE_LOG.md) (how the two projects became one),
-[`SECURITY.md`](../SECURITY.md). The two projects' last READMEs and security notes
+(conventions), [`SECURITY.md`](../SECURITY.md). The two projects' last READMEs and security notes
 are kept in [`docs/ollamagate/`](ollamagate/) and
 [`docs/ollamapower/`](ollamapower/).
 
