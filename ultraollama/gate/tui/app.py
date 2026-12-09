@@ -291,7 +291,7 @@ class GateTUI(App[None]):
         d = self.gate_admin.dashboard()
         banner = self._q("#lockdown-banner", Static)
         banner.update(
-            Text("  LOCKDOWN — all traffic is rejected. Press Ctrl+L to lift.  ", style="bold white on red")
+            Text("  LOCKDOWN: all traffic is rejected. Press Ctrl+L to lift.  ", style="bold white on red")
             if d["lockdown"]
             else ""
         )
@@ -480,7 +480,7 @@ class GateTUI(App[None]):
             return
         left = max(0, int(mine["expires_at"] - time.time()))
         parts: list[Any] = [
-            Text(f"Pairing window open — {left // 60}:{left % 60:02d} left, one device only", style="bold")
+            Text(f"Pairing window open, {left // 60}:{left % 60:02d} left, one device only", style="bold")
         ]
         if mine.get("warning"):
             parts.append(Text("⚠ " + mine["warning"], style="bold yellow"))
@@ -685,7 +685,7 @@ class GateTUI(App[None]):
                 result = self._run_admin(self.gate_admin.rotate, d["id"])
                 if result:
                     body = Text.assemble(
-                        "New token (shown once — give it to the device, the old one no longer works):\n\n",
+                        "New token (shown once: give it to the device, the old one no longer works):\n\n",
                         (result["token"], "bold"),
                     )
                     self.push_screen(MessageScreen("Token rotated", body))
