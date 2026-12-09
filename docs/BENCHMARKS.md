@@ -5,8 +5,8 @@
 </p>
 
 Real numbers only. Each table says where it was measured; numbers from the
-owner's own machines are added as they come in (Phase 7). Measure your setup
-with `ollamapower nodes tunnel-test <helper>` and `ollamapower status`
+owner's own machines are added as they come in. Measure your setup
+with `uo power nodes tunnel-test <helper>` and `uo power status`
 (tokens/s per model).
 
 ## Front-door overhead (requests Ollama serves)
@@ -66,9 +66,9 @@ two-PC run below).
 
 ## Split mode vs plain Ollama (the planner's own benchmarks)
 
-The hub benchmarks every model that doesn't fit its GPU (`ollamapower models
+The hub benchmarks every model that doesn't fit its GPU (`uo power models
 benchmark <model>`, or automatically when idle) and keeps the results in
-`state.json`; `ollamapower models show <model>` lists them (load time, time
+`state.json`; `uo power models show <model>` lists them (load time, time
 to first token, prompt and generation tokens/s, which helpers and tunnel
 modes). Split mode is used only when it wins by `planner.min_gain`.
 
@@ -127,10 +127,10 @@ The model the laptop can't run on its own runs at a usable 5.7 tok/s, about
 
 ### Adding your numbers
 
-1. On the hub, with the helpers connected: `ollamapower models benchmark <model>`
+1. On the hub, with the helpers connected: `uo power models benchmark <model>`
    for each model you care about (or let the hub do it while idle), and
-   `ollamapower nodes tunnel-test <helper>` for each helper.
-2. `ollamapower models benchmarks --markdown` prints the hub's GPUs, each
+   `uo power nodes tunnel-test <helper>` for each helper.
+2. `uo power models benchmarks --markdown` prints the hub's GPUs, each
    helper's GPUs and link, and a table of every successful run (date, model,
    context, engine, helpers with tunnel mode, load time, time to first token,
    prompt and generation tokens/s). Paste it below with a line on the setup

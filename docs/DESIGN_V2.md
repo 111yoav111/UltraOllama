@@ -87,7 +87,7 @@ Raspberry Pi 5 at ~13 tok/s with tensor parallelism.
    still benchmarked both ways. A model that can't fit on the hub (Ollama
    would page from disk) skips the Ollama run when the prediction says
    split is 10x faster.
-4. **`ollamapower models suggest`.** For the current machines: which
+4. **`uo power models suggest`.** For the current machines: which
    installed models fit, how fast (predicted, then measured), and which
    popular models would fit if pulled (curated table of sizes and active
    parameters; reading GGUF headers straight from the registry with range
@@ -111,7 +111,7 @@ Raspberry Pi 5 at ~13 tok/s with tensor parallelism.
   without the Ollama run; Wi-Fi helpers. Not done on purpose: splitting each
   layer between a *helper's* GPU and RAM (round trips per layer, measured
   too slow).
-- **B: `ollamapower models suggest` (done).** Installed models (from their
+- **B: `uo power models suggest` (done).** Installed models (from their
   GGUF headers) and a curated catalog of popular large ones (approximate),
   with predicted speed alone and pooled, and measured speed once benchmarked.
 - **C: speculative decoding (done)** for models with MTP heads

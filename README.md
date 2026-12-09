@@ -130,10 +130,11 @@ per-device limits and instant revocation.
   at all. If split mode fails before an answer starts, Ollama answers instead.
 - **Any PC counts.** GPUs, RAM, old desktops, laptops without a GPU, Wi-Fi.
   Mixture-of-experts models keep their experts in RAM and their hot parts on the
-  GPUs. `ultraollama power models suggest` tells you what your PCs can run
+  GPUs. `uo power models suggest` tells you what your PCs can run
   together, and how fast, before you download anything.
 - **Your devices, from anywhere.** Pair a phone, laptop or browser with a
-  one-time code, QR code or link; each gets its own revocable token. A paired
+  one-time code, QR code or link; each gets its own revocable token (kept in
+  memory only, so devices pair again after a restart). A paired
   device reaches every model the pool can run, with its own priority.
 - **Built-in web chat** at `/app`, with a view of what the pool can run. A phone
   needs nothing else.
@@ -236,12 +237,12 @@ uo setup     # config, cluster token and hub key; moves Ollama to port 11435; op
 uo serve     # start it; opens the admin GUI in your browser (`uo gui` opens it again)
 ```
 
-`uo setup` is `ultraollama power init`, `ultraollama power setup` and
+`uo setup` is `uo power init`, `uo power setup` and
 `uo doctor` in one go, and asks whether you also want remote access (you can
 say no and run `uo setup --remote` later). UltraOllama takes Ollama's usual
 port (11434), so your apps keep working unchanged, and Ollama moves next door
 to 11435. Setup explains what it will do, shows each command and asks first;
-`ultraollama power setup --print` only shows them. Skipped `uo setup`? The first
+`uo power setup --print` only shows them. Skipped `uo setup`? The first
 `uo serve` creates the config, token and key by itself.
 
 **Is `sudo` safe here?** UltraOllama itself never runs as root (it refuses to).
@@ -254,7 +255,7 @@ never Docker or VM bridges), and that port only lets in helpers that hold your
 cluster token or a token of their own; Ollama's own API stays private to this PC.
 Setup restarts Ollama once, which stops anything it is generating at that moment.
 
-**Changed your mind?** `ultraollama power uninstall` puts back exactly what
+**Changed your mind?** `uo power uninstall` puts back exactly what
 `setup` changed: Ollama on 11434, and only the firewall rules setup added (a rule
 you had before stays). Remember that while the hub isn't running, apps using
 port 11434 find no Ollama there.
@@ -419,15 +420,15 @@ runs the new package and the new config dir:
 
 ```bash
 ollamagate service uninstall          # the old unit (the alias works)
-ultraollama gate service install
+uo gate service install
 ```
 
 OllamaPower had no service installer; if you run the hub from your own init
-system or a start script, change `ollamapower hub` to `ultraollama serve`.
+system or a start script, change `ollamapower hub` to `uo serve`.
 
 **Helpers** need the same version as their hub: upgrade every PC. A helper
 already joined with the cluster token keeps working; pair it with
-`ultraollama power nodes pair` when you like, to give it its own token.
+`uo power nodes pair` when you like, to give it its own token.
 
 ## Updating and uninstalling
 
@@ -440,9 +441,9 @@ pipx upgrade ultraollama
 Uninstall:
 
 ```bash
-ultraollama power uninstall      # on the hub: Ollama back on 11434, setup's firewall rules removed
+uo power uninstall      # on the hub: Ollama back on 11434, setup's firewall rules removed
 ultraollama agent uninstall      # on a helper: the firewall rule agent setup added
-ultraollama gate service uninstall   # if you installed the service
+uo gate service uninstall   # if you installed the service
 pipx uninstall ultraollama
 rm -rf ~/.config/ultraollama     # config, keys, certificates, token, state (see Configuration for other OSes)
 ```
@@ -455,8 +456,8 @@ UltraOllama adds authentication and access control in front of Ollama, and
 encryption and pinning between your PCs. It does not replace securing the
 machines themselves or the devices you pair.
 
-- Keep Ollama bound to loopback (`ultraollama power doctor` and
-  `ultraollama gate doctor` check this), and the hub's front door too.
+- Keep Ollama bound to loopback (`uo power doctor` and
+  `uo gate doctor` check this), and the hub's front door too.
 - Treat device tokens, client certificates, the cluster token and pairing
   codes as passwords. Revoke a device or helper as soon as it's lost or
   compromised.
@@ -531,24 +532,24 @@ tokens, plans and benchmarks) on disk, plus its metadata-only logs.
 ## Troubleshooting
 
 Error responses are JSON, e.g. `{"error": "rate limit exceeded"}`. When in
-doubt, run `ultraollama power doctor` and `ultraollama gate doctor`: every
-finding comes with a fix. `ultraollama power logs` shows the hub's event log.
+doubt, run `uo power doctor` and `uo gate doctor`: every
+finding comes with a fix. `uo power logs` shows the hub's event log.
 
 **Setup and helpers**
 
 | Problem | Fix |
 |---|---|
 | `ultraollama: command not found` | Open a new terminal after `pipx ensurepath`. |
-| Helper says the pairing code is wrong or expired | Open a new window on the hub (`ultraollama power nodes pair`) and use it within its time; codes work once. |
-| Helper says the token is missing or wrong | Pair it (`ultraollama power nodes pair`), or run `ultraollama power token show` on the hub again and copy the whole line into the helper's `.env`. |
+| Helper says the pairing code is wrong or expired | Open a new window on the hub (`uo power nodes pair`) and use it within its time; codes work once. |
+| Helper says the token is missing or wrong | Pair it (`uo power nodes pair`), or run `uo power token show` on the hub again and copy the whole line into the helper's `.env`. |
 | Helper says "this hub only accepts paired helpers" | `control.allow_cluster_token = false` on the hub: pair the helper with a code. |
 | Helper says the hub's owner removed it | It was revoked: pair it again. |
-| Helper can't reach the hub | Is `ultraollama serve` running? Is port 9000 open in the hub's firewall (`ultraollama power setup`)? Are both PCs on the same network? Try `ping <hub address>` from the helper. |
+| Helper can't reach the hub | Is `uo serve` running? Is port 9000 open in the hub's firewall (`uo power setup`)? Are both PCs on the same network? Try `ping <hub address>` from the helper. |
 | Helper refuses: the hub's key changed | Only if you re-created the hub's key yourself: `ultraollama agent forget-hub` on the helper, then connect again. |
 | A model you pulled doesn't show up | It went to another Ollama: don't run `ollama serve` yourself (it ignores the service's settings, e.g. `OLLAMA_MODELS`). With the hub running, a plain `ollama pull <model>` reaches the right Ollama. |
 | Split mode fails with "couldn't reach <helper> ... is its firewall blocking it?" | Allow incoming TCP 9001 (`relay_port`) in that helper's firewall. |
-| Hub says port 11434 is in use | Ollama still listens there: run `ultraollama power setup` (or move it by hand, step 2). |
-| Apps find no Ollama / no models | The hub isn't running (Ollama is on 11435): start `ultraollama serve`, or `ultraollama power uninstall` to put Ollama back on 11434. Don't start `ollama serve` yourself: it's a second, empty Ollama. |
+| Hub says port 11434 is in use | Ollama still listens there: run `uo power setup` (or move it by hand, step 2). |
+| Apps find no Ollama / no models | The hub isn't running (Ollama is on 11435): start `uo serve`, or `uo power uninstall` to put Ollama back on 11434. Don't start `ollama serve` yourself: it's a second, empty Ollama. |
 | `control.remote_helpers = 'tailscale', but ...` | Install and start Tailscale on the hub, or set `remote_helpers = "off"`. |
 | "Both ... exist: run `ultraollama config migrate` first" | You have both old config dirs; merge them into one. |
 
@@ -561,12 +562,12 @@ finding comes with a fix. `ultraollama power logs` shows the hub's event log.
 | `502 upstream unavailable` | Ollama (or the hub) isn't running. Start it. |
 | `doctor` says Ollama is exposed | Set `OLLAMA_HOST=127.0.0.1` (port 11435 with a hub) and restart Ollama. |
 | `401` or "Not signed in" after a restart | All device state is in memory. Open pairing and pair the device again. With mTLS, delete the old certificate from the device first. |
-| `429 rate limit exceeded` / `daily token quota used up` / `monthly token quota used up` | The device hit its limits. Raise them on the device's page in the admin GUI, or with `ultraollama gate devices limits`. |
-| `403` naming `--allow-split` | The model needs split mode and the device isn't allowed it: `ultraollama gate devices limits <device> --allow-split`. |
+| `429 rate limit exceeded` / `daily token quota used up` / `monthly token quota used up` | The device hit its limits. Raise them on the device's page in the admin GUI, or with `uo gate devices limits`. |
+| `403` naming `--allow-split` | The model needs split mode and the device isn't allowed it: `uo gate devices limits <device> --allow-split`. |
 | `503 server busy, try again shortly` | The pool was busy for longer than `gate.queue_timeout`. See `OLLAMA_NUM_PARALLEL` and `gate.max_upstream_concurrency`. |
-| `503 server unavailable` | Lockdown is on. Run `ultraollama gate lockdown off`. |
-| `403 forbidden` for a paired device | Its country is blocked (country rules apply to everyone). Check `ultraollama gate audit --event geo_blocked`. |
-| `403 forbidden` before pairing or with a bad token | The IP is banned or its country is blocked. Check `ultraollama gate bans list` and the audit log. |
+| `503 server unavailable` | Lockdown is on. Run `uo gate lockdown off`. |
+| `403 forbidden` for a paired device | Its country is blocked (country rules apply to everyone). Check `uo gate audit --event geo_blocked`. |
+| `403 forbidden` before pairing or with a bad token | The IP is banned or its country is blocked. Check `uo gate bans list` and the audit log. |
 | `tailscale cert needs permission` | Run `sudo tailscale set --operator=$USER` once, then start again as your normal user. |
 | `tailscale cert failed` | Enable *HTTPS certificates* in the Tailscale admin console. |
 | "Refusing to run as root" | Run UltraOllama as a normal user. |
