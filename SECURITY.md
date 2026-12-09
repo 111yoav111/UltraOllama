@@ -674,20 +674,3 @@ llama.cpp download); GeoIP is an offline database.
   on the per-user profile ACLs, so keep the config directory in your profile
   (the default `%APPDATA%`).
 
-## Supported versions
-
-UltraOllama is pre-1.0: security fixes land on `main` only, so stay on the
-latest version (`pipx upgrade ultraollama`) on every PC.
-
-## Reporting a vulnerability
-
-Please **do not open a public issue** for a security problem. Report it
-privately through GitHub's
-[private vulnerability reporting](https://github.com/111yoav111/UltraOllama/security/advisories/new)
-(the repository's *Security* tab, then *Report a vulnerability*).
-
-Helpful details: the UltraOllama version or commit, your OS and network mode,
-the steps to reproduce, and what an attacker gains. Please leave out real
-device tokens, client certificates, pairing secrets, helper tokens and
-prompts. This is a spare-time project, so responses are best effort; once a
-fix is out the advisory is published, with credit if you want it.
